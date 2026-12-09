@@ -1,0 +1,3016 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sepak Takraw Match Analytics Pro — Sistem Analisis Pertandingan Mandiri</title>
+  <meta name="description" content="Aplikasi analisis statistik pertandingan sepak takraw: input data, dashboard grafik, ekspor Excel/Word/PDF." />
+  <meta name="theme-color" content="#142842" />
+  <meta property="og:title" content="Sepak Takraw Match Analytics Pro" />
+  <meta property="og:description" content="Analisis statistik pertandingan sepak takraw langsung dari HP atau laptop." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏐</text></svg>" />
+  
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  
+  <!-- SheetJS (XLSX) for Direct Client-Side Excel Export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.344.0/dist/umd/lucide.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              800: '#1E3A5F',
+              900: '#142842',
+              950: '#0C192B',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .dark ::-webkit-scrollbar-thumb {
+      background: #475569;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      body {
+        background: white !important;
+        color: #0f172a !important;
+        font-size: 11px !important;
+      }
+      .print-break {
+        page-break-inside: avoid;
+      }
+      .tab-content {
+        display: block !important;
+        margin-bottom: 24px !important;
+      }
+      #tab-input {
+        display: none !important;
+      }
+      canvas {
+        max-height: 220px !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col">
+
+  <!-- TOAST NOTIFICATION BANNER -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+  <!-- CUSTOM CONFIRMATION MODAL (No browser confirm() used) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 no-print">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="p-2.5 rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirmTitle" class="text-base font-bold text-slate-900 dark:text-white">Konfirmasi Tindakan</h3>
+          <p id="confirmMessage" class="text-sm text-slate-600 dark:text-slate-300 mt-1">Apakah Anda yakin ingin melanjutkan?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          Batal
+        </button>
+        <button id="confirmActionBtn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white transition shadow-sm">
+          Ya, Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OFFICIAL PRINT HEADER (ONLY VISIBLE WHEN PRINTING) -->
+  <div class="hidden print-only border-b-2 border-slate-900 pb-4 mb-6">
+    <div class="flex justify-between items-start">
+      <div>
+        <div class="text-xs font-bold uppercase tracking-widest text-slate-500">LAPORAN RESMI ANALISIS PERTANDINGAN SEPAK TAKRAW</div>
+        <h1 id="printEventTitle" class="text-2xl font-extrabold text-slate-900 mt-0.5">Kejurnas / PON Sepak Takraw</h1>
+        <p id="printMatchSubtitle" class="text-sm font-semibold text-slate-700 mt-1">Kategori: Regu Putri • Lokasi: GOR Jatidiri • Tanggal: -</p>
+      </div>
+      <div class="text-right">
+        <div class="text-xs font-bold text-slate-500 uppercase">PERTANDINGAN</div>
+        <div id="printTeamsTitle" class="text-lg font-extrabold text-slate-900">Jawa Tengah vs Jawa Timur</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP HEADER & HERO BANNER -->
+  <header class="bg-gradient-to-r from-[#0C192B] via-[#1E3A5F] to-[#142842] text-white border-b border-slate-700/80 shadow-lg no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1.5">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              <i data-lucide="activity" class="w-3.5 h-3.5"></i> Sepak Takraw Match Analytics Pro
+            </span>
+            <span id="headerEventBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-500/20 text-amber-200 border border-amber-400/30">
+              <i data-lucide="trophy" class="w-3.5 h-3.5"></i> <span id="headerEventText">Kejurnas / PON Sepak Takraw</span>
+            </span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+            <span id="headerTeamA" class="text-rose-400">Jawa Tengah</span>
+            <span class="text-slate-300 font-semibold mx-1.5 text-xl sm:text-2xl">vs</span>
+            <span id="headerTeamB" class="text-sky-400">Jawa Timur</span>
+          </h1>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-300 text-xs sm:text-sm mt-1.5">
+            <span class="inline-flex items-center gap-1.5"><i data-lucide="medal" class="w-3.5 h-3.5 text-amber-400"></i> <span id="headerCategoryText">Regu Putri</span></span>
+            <span class="inline-flex items-center gap-1.5"><i data-lucide="calendar" class="w-3.5 h-3.5 text-emerald-400"></i> <span id="headerDateText">-</span></span>
+            <span class="inline-flex items-center gap-1.5"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-rose-400"></i> <span id="headerLocationText">GOR Jatidiri</span></span>
+          </div>
+        </div>
+
+        <!-- Action Controls: Export & Theme -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="switchTab('tab-input')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-bold transition shadow-sm">
+            <i data-lucide="edit-3" class="w-4 h-4"></i>
+            <span>Input / Edit Data</span>
+          </button>
+          <button onclick="exportToExcel()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition shadow-sm" title="Unduh Laporan Excel (.xlsx)">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>Excel (.xlsx)</span>
+          </button>
+          <button onclick="exportToWord()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-semibold transition shadow-sm" title="Unduh Laporan Word (.doc)">
+            <i data-lucide="file-text" class="w-4 h-4"></i>
+            <span>Word (.doc)</span>
+          </button>
+          <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 text-xs sm:text-sm font-semibold transition shadow-sm" title="Cetak atau Simpan PDF">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span>Cetak / PDF</span>
+          </button>
+          <button id="themeToggle" onclick="toggleTheme()" class="inline-flex items-center justify-center p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition shadow-sm" title="Ubah Tema Gelap/Terang">
+            <i data-lucide="sun" id="sunIcon" class="w-4 h-4 hidden"></i>
+            <i data-lucide="moon" id="moonIcon" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- QUICK COLLAPSIBLE MATCH IDENTITY BAR -->
+      <div class="mt-4 pt-4 border-t border-slate-700/70">
+        <div class="flex items-center justify-between">
+          <button onclick="toggleQuickMetaForm()" class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-300 hover:text-emerald-200 transition">
+            <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+            <span id="quickMetaToggleLabel">Edit Identitas Pertandingan (Nama Tim, Event, Kategori, Tanggal, Lokasi)</span>
+            <i data-lucide="chevron-down" id="quickMetaChevron" class="w-3.5 h-3.5 transition-transform"></i>
+          </button>
+          <span class="text-[11px] text-slate-400 hidden sm:inline">Tersimpan otomatis di browser</span>
+        </div>
+
+        <div id="quickMetaDrawer" class="hidden mt-3 bg-slate-900/85 border border-slate-700 rounded-2xl p-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold uppercase tracking-wider text-rose-300 mb-1">Nama Tim A (Home/Kiri)</label>
+              <input type="text" data-meta="teamA" oninput="syncMetadata(this)" class="meta-input w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white text-sm focus:outline-none focus:border-emerald-400" placeholder="Contoh: Jawa Tengah" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold uppercase tracking-wider text-sky-300 mb-1">Nama Tim B (Away/Kanan)</label>
+              <input type="text" data-meta="teamB" oninput="syncMetadata(this)" class="meta-input w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white text-sm focus:outline-none focus:border-emerald-400" placeholder="Contoh: Jawa Timur" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1">Tanggal Pertandingan</label>
+              <input type="date" data-meta="date" oninput="syncMetadata(this)" class="meta-input w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white text-sm focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1">Nama Event Kejuaraan</label>
+              <input type="text" data-meta="eventName" oninput="syncMetadata(this)" class="meta-input w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white text-sm focus:outline-none focus:border-emerald-400" placeholder="Contoh: Kejurnas / PON Sepak Takraw" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1">Kategori / Nomor Pertandingan</label>
+              <input type="text" list="categoryOptions" data-meta="category" oninput="syncMetadata(this)" class="meta-input w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white text-sm focus:outline-none focus:border-emerald-400" placeholder="Pilih atau ketik nomor pertandingan" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1">Lokasi Pertandingan</label>
+              <input type="text" data-meta="location" oninput="syncMetadata(this)" class="meta-input w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white text-sm focus:outline-none focus:border-emerald-400" placeholder="Contoh: GOR Jatidiri Semarang" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TEAM SCOREBOARD / HEAD-TO-HEAD SUMMARY STRIP -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+        <!-- Team A Card -->
+        <div class="bg-gradient-to-br from-rose-950/80 to-slate-900/90 border border-rose-500/30 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-rose-400">TIM A (HOME)</span>
+            <h2 id="heroTeamAName" class="text-lg font-bold text-white mt-0.5">Jawa Tengah</h2>
+            <p id="heroTeamASquad" class="text-xs text-slate-300 mt-1 line-clamp-1">Inti: Frisca, Dona, Rikha</p>
+          </div>
+          <div class="text-right">
+            <div id="heroTeamATotal" class="text-2xl font-extrabold text-rose-400 tabular-nums">119</div>
+            <div id="heroTeamAEff" class="text-[11px] text-emerald-300 font-semibold">59.7% Sukses</div>
+          </div>
+        </div>
+
+        <!-- Center Match Scoreboard & Quick Highlights -->
+        <div class="bg-slate-800/85 border border-slate-700 rounded-2xl p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1.5">
+              <span>Hasil Skor Pertandingan</span>
+              <span id="heroMatchWinnerBadge" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px]">Set 2 - 0</span>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-700/80 rounded-xl p-2.5 flex items-center justify-around text-center">
+              <div>
+                <div class="text-[10px] text-rose-400 font-bold uppercase label-teamA truncate max-w-[90px]">Jawa Tengah</div>
+                <div id="heroSetsWonA" class="text-2xl font-extrabold text-white tabular-nums">2</div>
+              </div>
+              <div class="space-y-1">
+                <div class="text-[10px] font-bold uppercase text-slate-400">SKOR SET</div>
+                <div id="heroSetScoresSummary" class="flex flex-wrap items-center justify-center gap-1.5 text-xs font-bold tabular-nums">
+                  <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200">21-15</span>
+                  <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200">21-17</span>
+                </div>
+              </div>
+              <div>
+                <div class="text-[10px] text-sky-400 font-bold uppercase label-teamB truncate max-w-[90px]">Jawa Timur</div>
+                <div id="heroSetsWonB" class="text-2xl font-extrabold text-white tabular-nums">0</div>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-center mt-2.5">
+            <div class="bg-slate-900/80 rounded-lg py-1 px-1.5">
+              <div class="text-[10px] text-slate-400">Service</div>
+              <div id="heroCompareService" class="text-xs font-bold tabular-nums"><span class="text-rose-400">24</span> : <span class="text-sky-400">26</span></div>
+            </div>
+            <div class="bg-slate-900/80 rounded-lg py-1 px-1.5">
+              <div class="text-[10px] text-slate-400">Smash</div>
+              <div id="heroCompareSmash" class="text-xs font-bold tabular-nums"><span class="text-rose-400">26</span> : <span class="text-sky-400">15</span></div>
+            </div>
+            <div class="bg-slate-900/80 rounded-lg py-1 px-1.5">
+              <div class="text-[10px] text-slate-400">Block</div>
+              <div id="heroCompareBlock" class="text-xs font-bold tabular-nums"><span class="text-rose-400">9</span> : <span class="text-sky-400">20</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Team B Card -->
+        <div class="bg-gradient-to-br from-sky-950/80 to-slate-900/90 border border-sky-500/30 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">TIM B (AWAY)</span>
+            <h2 id="heroTeamBName" class="text-lg font-bold text-white mt-0.5">Jawa Timur</h2>
+            <p id="heroTeamBSquad" class="text-xs text-slate-300 mt-1 line-clamp-1">Inti: Ayu Fitriani, Siti Juariyah, Salsa</p>
+          </div>
+          <div class="text-right">
+            <div id="heroTeamBTotal" class="text-2xl font-extrabold text-sky-400 tabular-nums">101</div>
+            <div id="heroTeamBEff" class="text-[11px] text-emerald-300 font-semibold">43.6% Sukses</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SHARED DATALIST FOR KATEGORI PERTANDINGAN -->
+  <datalist id="categoryOptions">
+    <option value="Regu Putri">
+    <option value="Regu Putra">
+    <option value="Quadrant Putri">
+    <option value="Quadrant Putra">
+    <option value="Double Event Putri">
+    <option value="Double Event Putra">
+    <option value="Tim Putri">
+    <option value="Tim Putra">
+    <option value="Hoop Takraw">
+  </datalist>
+
+  <!-- NAVIGATION TABS -->
+  <nav class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 shadow-sm no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex overflow-x-auto py-2.5 gap-2 no-scrollbar" role="tablist">
+        <button onclick="switchTab('tab1')" id="btn-tab1" class="tab-btn active flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition bg-[#1E3A5F] text-white dark:bg-white dark:text-slate-900 shadow-sm">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>1. Ringkasan &amp; Match Statistik</span>
+        </button>
+        <button onclick="switchTab('tab2')" id="btn-tab2" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+          <span>2. Statistik Per Posisi</span>
+        </button>
+        <button onclick="switchTab('tab3')" id="btn-tab3" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+          <i data-lucide="users" class="w-4 h-4"></i>
+          <span>3. Profil &amp; Detail Atlet</span>
+        </button>
+        <button onclick="switchTab('tab4')" id="btn-tab4" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+          <i data-lucide="table" class="w-4 h-4"></i>
+          <span>4. Tabel Rekap Lengkap</span>
+        </button>
+        <button onclick="switchTab('tab-input')" id="btn-tab-input" class="tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:text-emerald-300 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>5. Input &amp; Kelola Data Pertandingan</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: RINGKASAN & MATCH STATISTIK -->
+    <!-- ===================================================================== -->
+    <section id="tab1" class="tab-content space-y-6">
+      
+      <!-- Match Identity Summary Card -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 flex-1">
+          <div>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Event Kejuaraan</span>
+            <p id="cardEventName" class="text-sm font-bold text-slate-900 dark:text-white mt-0.5">Kejurnas / PON Sepak Takraw</p>
+          </div>
+          <div>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Kategori / Nomor</span>
+            <p id="cardCategory" class="text-sm font-bold text-slate-900 dark:text-white mt-0.5">Regu Putri</p>
+          </div>
+          <div>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Tanggal Pertandingan</span>
+            <p id="cardDate" class="text-sm font-bold text-slate-900 dark:text-white mt-0.5">-</p>
+          </div>
+          <div>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Lokasi Pertandingan</span>
+            <p id="cardLocation" class="text-sm font-bold text-slate-900 dark:text-white mt-0.5">GOR Jatidiri</p>
+          </div>
+        </div>
+        <div class="no-print">
+          <button onclick="switchTab('tab-input')" class="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Ubah Info &amp; Skor
+          </button>
+        </div>
+      </div>
+
+      <!-- Official Match Score Result Card (Tab 1) -->
+      <div id="matchScoreResultCard" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden print-break">
+        <div class="px-5 py-3.5 bg-gradient-to-r from-[#1E3A5F] to-[#142842] text-white flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i>
+            <h3 class="text-sm sm:text-base font-bold">Hasil Skor Pertandingan Resmi (Per Set)</h3>
+          </div>
+          <span id="tab1MatchResultStatus" class="text-xs font-bold px-3 py-1 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30">
+            Pemenang: Jawa Tengah (2 - 0)
+          </span>
+        </div>
+        <div class="p-4 sm:p-5">
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm tabular-nums border-collapse">
+              <thead>
+                <tr class="bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 text-xs uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
+                  <th class="py-3 px-4 text-left font-bold">Tim Peserta</th>
+                  <th class="py-3 px-4 text-center font-bold">Set 1</th>
+                  <th class="py-3 px-4 text-center font-bold">Set 2</th>
+                  <th id="thScoreSet3" class="py-3 px-4 text-center font-bold hidden">Set 3 (Tie Break)</th>
+                  <th class="py-3 px-4 text-center font-bold">Total Poin</th>
+                  <th class="py-3 px-4 text-center font-bold bg-slate-200/70 dark:bg-slate-700/60 text-slate-900 dark:text-white">Skor Set</th>
+                  <th class="py-3 px-4 text-center font-bold">Status</th>
+                </tr>
+              </thead>
+              <tbody id="matchScoreTableBody" class="divide-y divide-slate-200 dark:divide-slate-800">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+          <div id="matchScoreNoteDisplay" class="mt-3 text-xs text-slate-500 dark:text-slate-400 hidden"></div>
+        </div>
+      </div>
+
+      <!-- KPI Cards (6 Skills Head-to-Head) -->
+      <div id="kpiGridContainer" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white">Grafik Perbandingan Total Statistik Tim</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Akumulasi seluruh set antara <span class="label-teamA font-semibold">Jawa Tengah</span> dan <span class="label-teamB font-semibold">Jawa Timur</span></p>
+            </div>
+            <div class="flex items-center gap-3 text-xs font-medium">
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-rose-500"></span> <span class="label-teamA">Jawa Tengah</span></span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-sky-500"></span> <span class="label-teamB">Jawa Timur</span></span>
+            </div>
+          </div>
+          <div class="relative h-72 w-full">
+            <canvas id="teamBarChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="mb-4">
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Radar Karakteristik Tim</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Distribusi kekuatan 6 teknik dasar</p>
+          </div>
+          <div class="relative h-72 w-full">
+            <canvas id="teamRadarChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Athlete Contribution Stacked Chart -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Komposisi Aksi Individual Atlet (Sukses/Ace, Rally, Error)</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Perbandingan kontribusi dan efisiensi seluruh pemain aktif</p>
+          </div>
+        </div>
+        <div class="relative h-64 w-full">
+          <canvas id="athleteCompositionChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Complete Match Statistik Tables -->
+      <div id="matchStatTablesContainer" class="space-y-6">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: STATISTIK PER POSISI -->
+    <!-- ===================================================================== -->
+    <section id="tab2" class="tab-content hidden space-y-6">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Analisis Per Posisi (Tekong, Feeder, Smash)</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Perbandingan otomatis kontribusi lini tiap posisi antara <span class="label-teamA font-semibold">Jawa Tengah</span> dan <span class="label-teamB font-semibold">Jawa Timur</span>.</p>
+          </div>
+        </div>
+
+        <!-- Position Comparison Chart -->
+        <div class="mt-6 h-64 w-full">
+          <canvas id="positionBarChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Two Columns: Team A vs Team B Per Posisi -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" id="perPosisiContainer">
+        <!-- Populated dynamically by JS -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: PROFIL & STATISTIK DETAIL ATLET -->
+    <!-- ===================================================================== -->
+    <section id="tab3" class="tab-content hidden space-y-6">
+      
+      <!-- Filter Bar -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm no-print">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Profil &amp; Statistik Detail Individu Atlet</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Rincian Sukses/Ace, Rally, Error, Total, dan Persentase Sukses per Set</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-2">
+              <label for="filterTeam" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Tim:</label>
+              <select id="filterTeam" onchange="renderAthletes()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="ALL">Semua Tim</option>
+                <option value="A" id="optFilterTeamA">Jawa Tengah</option>
+                <option value="B" id="optFilterTeamB">Jawa Timur</option>
+              </select>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="filterPosition" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Posisi:</label>
+              <select id="filterPosition" onchange="renderAthletes()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="ALL">Semua Posisi</option>
+                <option value="Tekong">Tekong</option>
+                <option value="Feeder">Feeder</option>
+                <option value="Smash">Smash</option>
+                <option value="Cadangan">Cadangan</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Jump Pills -->
+        <div class="flex flex-wrap gap-2 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800" id="athletePills">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Athlete Cards Container -->
+      <div id="athletesContainer" class="space-y-8">
+        <!-- Populated dynamically by JS -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: SEMUA DATA TABEL LENGKAP -->
+    <!-- ===================================================================== -->
+    <section id="tab4" class="tab-content hidden space-y-6">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm no-print">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Eksplorasi Seluruh Data Tabel Lengkap</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Cari nama atlet, keterampilan, tim, atau filter berdasarkan bagian laporan.</p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="globalSearchInput" oninput="renderAllSheets()" placeholder="Cari atlet, teknik, tim..." class="w-full sm:w-64 pl-9 pr-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+
+            <select id="sheetFilterSelect" onchange="renderAllSheets()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="ALL">Tampilkan Semua Bagian</option>
+              <option value="match">1. Match Statistik Tim</option>
+              <option value="posisi">2. Statistik Per Posisi</option>
+              <option value="athletes">3. Semua Profil Atlet</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Container for all tables -->
+      <div id="allSheetsContainer" class="space-y-8">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 5: INPUT & KELOLA DATA PERTANDINGAN (MANUAL INPUT & LIVE SCOUTING) -->
+    <!-- ===================================================================== -->
+    <section id="tab-input" class="tab-content hidden space-y-6 no-print">
+      
+      <!-- Top Control Panel: Preset, Reset, Backup JSON -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 mb-1">
+              <i data-lucide="database" class="w-3.5 h-3.5"></i> Mode Mandiri &amp; Live Scouting
+            </span>
+            <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Input &amp; Kelola Data Pertandingan</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Input identitas pertandingan, kelola daftar atlet, dan catat statistik tiap set secara langsung tanpa file Excel.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="confirmNewEmptyMatch()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-bold transition shadow-sm">
+              <i data-lucide="file-plus" class="w-4 h-4"></i>
+              <span>Mulai Pertandingan Baru (Kosongkan)</span>
+            </button>
+            <button onclick="confirmLoadPreset()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-semibold transition shadow-sm">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span>Muat Data Contoh (Jateng vs Jatim)</span>
+            </button>
+            <button onclick="exportJSONBackup()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition border border-slate-200 dark:border-slate-700" title="Simpan cadangan file JSON">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Backup JSON
+            </button>
+            <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition border border-slate-200 dark:border-slate-700 cursor-pointer" title="Muat file JSON cadangan">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Muat JSON
+              <input type="file" accept=".json" onchange="importJSONBackup(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 1: METADATA PERTANDINGAN FORM -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-[#1E3A5F] text-white flex items-center justify-center font-bold text-xs">1</span>
+            <div>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white">Identitas &amp; Metadata Pertandingan</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Otomatis muncul di Header Dashboard, Kop Cetak PDF, Excel (.xlsx), dan Word (.doc)</p>
+            </div>
+          </div>
+          <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i> Tersimpan Otomatis
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-rose-600 dark:text-rose-400 mb-1.5">Nama Tim A (Home / Kiri) *</label>
+            <input type="text" data-meta="teamA" oninput="syncMetadata(this)" class="meta-input w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500" placeholder="Masukkan nama Tim A" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-sky-600 dark:text-sky-400 mb-1.5">Nama Tim B (Away / Kanan) *</label>
+            <input type="text" data-meta="teamB" oninput="syncMetadata(this)" class="meta-input w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-500" placeholder="Masukkan nama Tim B" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Tanggal Pertandingan *</label>
+            <input type="date" data-meta="date" oninput="syncMetadata(this)" class="meta-input w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Nama Event Kejuaraan *</label>
+            <input type="text" data-meta="eventName" oninput="syncMetadata(this)" class="meta-input w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Contoh: Kejurnas Sepak Takraw 2026" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Kategori / Nomor Pertandingan *</label>
+            <input type="text" list="categoryOptions" data-meta="category" oninput="syncMetadata(this)" class="meta-input w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Contoh: Regu Putri / Quadrant Putra" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Lokasi Pertandingan *</label>
+            <input type="text" data-meta="location" oninput="syncMetadata(this)" class="meta-input w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Contoh: GOR Jatidiri Semarang" />
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 1B: INPUT HASIL SKOR PERTANDINGAN PER SET -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center font-extrabold text-xs">★</span>
+            <div>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white">Input Hasil Skor Pertandingan (Skor Poin Per Set)</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Masukkan skor akhir masing-masing set (contoh: 21 - 15). Perhitungan set menang &amp; pemenang pertandingan otomatis diperbarui.</p>
+            </div>
+          </div>
+          <div id="editorScorePreviewBadge" class="text-xs font-extrabold px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 tabular-nums">
+            Skor Set: 2 - 0
+          </div>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+          <table class="w-full text-sm tabular-nums">
+            <thead>
+              <tr class="bg-slate-100 dark:bg-slate-800/80 text-xs font-bold uppercase text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                <th class="py-3 px-4 text-left">Tim</th>
+                <th class="py-3 px-3 text-center">Skor Set 1</th>
+                <th class="py-3 px-3 text-center">Skor Set 2</th>
+                <th id="thInputScoreSet3" class="py-3 px-3 text-center hidden">Skor Set 3 (Tie Break)</th>
+                <th class="py-3 px-3 text-center">Total Poin</th>
+                <th class="py-3 px-4 text-center">Set Menang</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+              <tr class="bg-rose-50/40 dark:bg-rose-950/10">
+                <td class="py-3 px-4 font-bold text-rose-700 dark:text-rose-400">
+                  <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-600 mr-1.5"></span>
+                  <span class="label-teamA">Jawa Tengah</span>
+                </td>
+                <td class="py-2.5 px-3 text-center">
+                  <input type="number" min="0" max="99" id="inputScoreA_set1" oninput="updateMatchScore('A', 'set1', this.value)" class="w-20 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-center font-extrabold text-base focus:outline-none focus:ring-2 focus:ring-rose-500" />
+                </td>
+                <td class="py-2.5 px-3 text-center">
+                  <input type="number" min="0" max="99" id="inputScoreA_set2" oninput="updateMatchScore('A', 'set2', this.value)" class="w-20 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-center font-extrabold text-base focus:outline-none focus:ring-2 focus:ring-rose-500" />
+                </td>
+                <td id="tdInputScoreA_set3" class="py-2.5 px-3 text-center hidden">
+                  <input type="number" min="0" max="99" id="inputScoreA_set3" oninput="updateMatchScore('A', 'set3', this.value)" class="w-20 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-center font-extrabold text-base focus:outline-none focus:ring-2 focus:ring-rose-500" />
+                </td>
+                <td id="inputTotalPointsA" class="py-3 px-3 text-center font-bold text-slate-700 dark:text-slate-300">42</td>
+                <td id="inputSetsWonA" class="py-3 px-4 text-center font-extrabold text-lg text-rose-600 dark:text-rose-400">2</td>
+              </tr>
+              <tr class="bg-sky-50/40 dark:bg-sky-950/10">
+                <td class="py-3 px-4 font-bold text-sky-700 dark:text-sky-400">
+                  <span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-600 mr-1.5"></span>
+                  <span class="label-teamB">Jawa Timur</span>
+                </td>
+                <td class="py-2.5 px-3 text-center">
+                  <input type="number" min="0" max="99" id="inputScoreB_set1" oninput="updateMatchScore('B', 'set1', this.value)" class="w-20 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-center font-extrabold text-base focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                </td>
+                <td class="py-2.5 px-3 text-center">
+                  <input type="number" min="0" max="99" id="inputScoreB_set2" oninput="updateMatchScore('B', 'set2', this.value)" class="w-20 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-center font-extrabold text-base focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                </td>
+                <td id="tdInputScoreB_set3" class="py-2.5 px-3 text-center hidden">
+                  <input type="number" min="0" max="99" id="inputScoreB_set3" oninput="updateMatchScore('B', 'set3', this.value)" class="w-20 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-center font-extrabold text-base focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                </td>
+                <td id="inputTotalPointsB" class="py-3 px-3 text-center font-bold text-slate-700 dark:text-slate-300">32</td>
+                <td id="inputSetsWonB" class="py-3 px-4 text-center font-extrabold text-lg text-sky-600 dark:text-sky-400">0</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex-1">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Catatan Hasil Pertandingan (Opsional)</label>
+            <input type="text" id="inputScoreNote" oninput="updateScoreNote(this.value)" placeholder="Contoh: Jawa Tengah menang straight set 2-0 (21-15, 21-17) dalam durasi 42 menit" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="sm:pt-5">
+            <button type="button" onclick="toggleSet3()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
+              <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+              <span class="toggle-set3-text">Aktifkan Set 3 (Tie Break)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 2: MANAJEMEN SKUAD & TAMBAH ATLET -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <span class="w-7 h-7 rounded-lg bg-[#1E3A5F] text-white flex items-center justify-center font-bold text-xs">2</span>
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Tambah Atlet / Pemain Baru</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Tambahkan pemain inti (Tekong, Feeder, Smash) maupun Cadangan ke masing-masing tim</p>
+          </div>
+        </div>
+
+        <form onsubmit="handleAddAthlete(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Tim *</label>
+            <select id="newAthleteTeam" required class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="A" id="optAddTeamA">Tim A (Jawa Tengah)</option>
+              <option value="B" id="optAddTeamB">Tim B (Jawa Timur)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Nama Atlet *</label>
+            <input type="text" id="newAthleteName" required placeholder="Contoh: Anisa Putri" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Posisi *</label>
+            <select id="newAthletePos" required class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="Tekong">Tekong</option>
+              <option value="Feeder">Feeder</option>
+              <option value="Smash">Smash</option>
+              <option value="Cadangan">Cadangan</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">No. Punggung</label>
+            <input type="text" id="newAthleteJersey" placeholder="Contoh: 07 atau -" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition shadow-sm">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah Atlet
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- STEP 3: INPUT STATISTIK & LIVE SCOUTING PER ATLET -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-[#1E3A5F] text-white flex items-center justify-center font-bold text-xs">3</span>
+            <div>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white">Input &amp; Live Scouting Statistik Atlet</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Pilih atlet dan set, lalu klik tombol <strong>+1</strong> / <strong>-1</strong> atau ketik angka langsung pada kolom keterampilan</p>
+            </div>
+          </div>
+
+          <!-- Toggle Set 3 (Tie Break) -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="toggleSet3Btn" onclick="toggleSet3()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">
+              <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+              <span id="toggleSet3Label">Aktifkan Set 3 (Tie Break)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Athlete Selector & Quick Editor -->
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-5">
+          <!-- Left Sidebar: Squad List -->
+          <div class="lg:col-span-1 space-y-4">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 mb-2 flex items-center justify-between">
+                <span class="label-teamA">Jawa Tengah</span>
+                <span id="countSquadA" class="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950 text-[11px]">0</span>
+              </div>
+              <div id="editorSquadListA" class="space-y-1.5"></div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div class="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 mb-2 flex items-center justify-between">
+                <span class="label-teamB">Jawa Timur</span>
+                <span id="countSquadB" class="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950 text-[11px]">0</span>
+              </div>
+              <div id="editorSquadListB" class="space-y-1.5"></div>
+            </div>
+          </div>
+
+          <!-- Right Panel: Active Athlete Stat Input Table -->
+          <div class="lg:col-span-3" id="activeAthleteEditorPane">
+            <!-- Populated dynamically by JS -->
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-6 mt-12 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+      <div>
+        <strong>Sepak Takraw Match Analytics Pro</strong> — Sistem Analisis Pertandingan Mandiri &amp; Live Scouting
+      </div>
+      <div class="flex items-center gap-3">
+        <span>Data tersimpan otomatis di browser Anda</span>
+        <span>•</span>
+        <button onclick="exportToExcel()" class="text-emerald-600 dark:text-emerald-400 font-semibold hover:underline">Ekspor Excel</button>
+        <span>•</span>
+        <button onclick="exportToWord()" class="text-sky-600 dark:text-sky-400 font-semibold hover:underline">Ekspor Word</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT DATA MODEL, REACTIVE ENGINE & EXPORT GENERATORS -->
+  <!-- ===================================================================== -->
+  <script>
+    // -------------------------------------------------------------------------
+    // 1. CONSTANTS & PRESET DATA (Jawa Tengah vs Jawa Timur)
+    // -------------------------------------------------------------------------
+    const STORAGE_KEY = 'sepak_takraw_analytics_pro_v1';
+    const SKILLS = [
+      { key: 'service', label: 'Service' },
+      { key: 'receive', label: 'Receive' },
+      { key: 'defense', label: 'Defense' },
+      { key: 'set', label: 'Set / Umpan' },
+      { key: 'smash', label: 'Smash' },
+      { key: 'block', label: 'Block' }
+    ];
+
+    function createEmptySetStats() {
+      return {
+        service: { sukses: 0, rally: 0, error: 0 },
+        receive: { sukses: 0, rally: 0, error: 0 },
+        defense: { sukses: 0, rally: 0, error: 0 },
+        set:     { sukses: 0, rally: 0, error: 0 },
+        smash:   { sukses: 0, rally: 0, error: 0 },
+        block:   { sukses: 0, rally: 0, error: 0 }
+      };
+    }
+
+    function getPresetMatchState() {
+      return {
+        meta: {
+          teamA: 'Jawa Tengah',
+          teamB: 'Jawa Timur',
+          date: '2026-11-26',
+          eventName: 'Kejurnas / PON Sepak Takraw',
+          category: 'Regu Putri',
+          location: 'GOR Jatidiri'
+        },
+        scores: {
+          set1: { A: 21, B: 15 },
+          set2: { A: 21, B: 17 },
+          set3: { A: 0,  B: 0 },
+          note: ''
+        },
+        hasSet3: false,
+        activeEditorAthleteId: 'frisca',
+        activeEditorSet: 'set1',
+        athletes: [
+          // TIM A: JAWA TENGAH
+          {
+            id: 'frisca',
+            teamKey: 'A',
+            name: 'Frisca',
+            position: 'Tekong',
+            jersey: '-',
+            sets: {
+              set1: {
+                service: { sukses: 2, rally: 6, error: 4 },
+                receive: { sukses: 6, rally: 0, error: 1 },
+                defense: { sukses: 0, rally: 2, error: 0 },
+                set:     { sukses: 0, rally: 0, error: 1 },
+                smash:   { sukses: 0, rally: 0, error: 0 },
+                block:   { sukses: 0, rally: 0, error: 0 }
+              },
+              set2: {
+                service: { sukses: 3, rally: 6, error: 3 },
+                receive: { sukses: 6, rally: 0, error: 0 },
+                defense: { sukses: 0, rally: 2, error: 0 },
+                set:     { sukses: 0, rally: 0, error: 1 },
+                smash:   { sukses: 0, rally: 0, error: 0 },
+                block:   { sukses: 0, rally: 0, error: 0 }
+              },
+              set3: createEmptySetStats()
+            }
+          },
+          {
+            id: 'tasya',
+            teamKey: 'A',
+            name: 'Tasya',
+            position: 'Cadangan',
+            jersey: '-',
+            sets: {
+              set1: createEmptySetStats(),
+              set2: createEmptySetStats(),
+              set3: createEmptySetStats()
+            }
+          },
+          {
+            id: 'dona',
+            teamKey: 'A',
+            name: 'Dona',
+            position: 'Feeder',
+            jersey: '-',
+            sets: {
+              set1: {
+                service: { sukses: 0, rally: 0, error: 0 },
+                receive: { sukses: 4, rally: 0, error: 1 },
+                defense: { sukses: 1, rally: 1, error: 0 },
+                set:     { sukses: 7, rally: 0, error: 0 },
+                smash:   { sukses: 0, rally: 0, error: 0 },
+                block:   { sukses: 0, rally: 0, error: 0 }
+              },
+              set2: {
+                service: { sukses: 0, rally: 0, error: 0 },
+                receive: { sukses: 2, rally: 0, error: 1 },
+                defense: { sukses: 3, rally: 0, error: 0 },
+                set:     { sukses: 14, rally: 0, error: 1 },
+                smash:   { sukses: 0, rally: 0, error: 0 },
+                block:   { sukses: 0, rally: 0, error: 0 }
+              },
+              set3: createEmptySetStats()
+            }
+          },
+          {
+            id: 'rikha',
+            teamKey: 'A',
+            name: 'Rikha',
+            position: 'Smash',
+            jersey: '-',
+            sets: {
+              set1: {
+                service: { sukses: 0, rally: 0, error: 0 },
+                receive: { sukses: 1, rally: 0, error: 1 },
+                defense: { sukses: 0, rally: 0, error: 0 },
+                set:     { sukses: 0, rally: 0, error: 0 },
+                smash:   { sukses: 7, rally: 1, error: 2 },
+                block:   { sukses: 2, rally: 1, error: 2 }
+              },
+              set2: {
+                service: { sukses: 0, rally: 0, error: 0 },
+                receive: { sukses: 2, rally: 0, error: 2 },
+                defense: { sukses: 0, rally: 0, error: 0 },
+                set:     { sukses: 0, rally: 0, error: 0 },
+                smash:   { sukses: 10, rally: 3, error: 3 },
+                block:   { sukses: 1, rally: 0, error: 3 }
+              },
+              set3: createEmptySetStats()
+            }
+          },
+          {
+            id: 'aisyah',
+            teamKey: 'A',
+            name: 'Aisyah',
+            position: 'Cadangan',
+            jersey: '-',
+            sets: {
+              set1: createEmptySetStats(),
+              set2: createEmptySetStats(),
+              set3: createEmptySetStats()
+            }
+          },
+
+          // TIM B: JAWA TIMUR
+          {
+            id: 'ayu',
+            teamKey: 'B',
+            name: 'Ayu Fitriani',
+            position: 'Tekong',
+            jersey: '-',
+            sets: {
+              set1: {
+                service: { sukses: 1, rally: 10, error: 1 },
+                receive: { sukses: 2, rally: 1, error: 2 },
+                defense: { sukses: 1, rally: 0, error: 0 },
+                set:     { sukses: 0, rally: 0, error: 0 },
+                smash:   { sukses: 0, rally: 0, error: 0 },
+                block:   { sukses: 0, rally: 0, error: 0 }
+              },
+              set2: {
+                service: { sukses: 2, rally: 12, error: 0 },
+                receive: { sukses: 1, rally: 1, error: 1 },
+                defense: { sukses: 1, rally: 0, error: 0 },
+                set:     { sukses: 4, rally: 0, error: 0 },
+                smash:   { sukses: 0, rally: 0, error: 0 },
+                block:   { sukses: 0, rally: 0, error: 0 }
+              },
+              set3: createEmptySetStats()
+            }
+          },
+          {
+            id: 'rizki',
+            teamKey: 'B',
+            name: 'Rizki',
+            position: 'Cadangan',
+            jersey: '-',
+            sets: {
+              set1: createEmptySetStats(),
+              set2: createEmptySetStats(),
+              set3: createEmptySetStats()
+            }
+          },
+          {
+            id: 'siti',
+            teamKey: 'B',
+            name: 'Siti Juariyah',
+            position: 'Feeder',
+            jersey: '-',
+            sets: {
+              set1: {
+                service: { sukses: 0, rally: 0, error: 0 },
+                receive: { sukses: 1, rally: 1, error: 0 },
+                defense: { sukses: 1, rally: 0, error: 3 },
+                set:     { sukses: 7, rally: 0, error: 1 },
+                smash:   { sukses: 0, rally: 0, error: 0 },
+                block:   { sukses: 0, rally: 0, error: 0 }
+              },
+              set2: {
+                service: { sukses: 0, rally: 0, error: 0 },
+                receive: { sukses: 2, rally: 0, error: 1 },
+                defense: { sukses: 1, rally: 0, error: 1 },
+                set:     { sukses: 5, rally: 0, error: 0 },
+                smash:   { sukses: 0, rally: 0, error: 0 },
+                block:   { sukses: 0, rally: 0, error: 0 }
+              },
+              set3: createEmptySetStats()
+            }
+          },
+          {
+            id: 'salsa',
+            teamKey: 'B',
+            name: 'Salsa',
+            position: 'Smash',
+            jersey: '-',
+            sets: {
+              set1: {
+                service: { sukses: 0, rally: 0, error: 0 },
+                receive: { sukses: 0, rally: 0, error: 0 },
+                defense: { sukses: 0, rally: 0, error: 0 },
+                set:     { sukses: 0, rally: 0, error: 0 },
+                smash:   { sukses: 2, rally: 2, error: 3 },
+                block:   { sukses: 4, rally: 1, error: 3 }
+              },
+              set2: {
+                service: { sukses: 0, rally: 0, error: 0 },
+                receive: { sukses: 2, rally: 0, error: 0 },
+                defense: { sukses: 0, rally: 0, error: 0 },
+                set:     { sukses: 0, rally: 0, error: 0 },
+                smash:   { sukses: 4, rally: 3, error: 1 },
+                block:   { sukses: 3, rally: 1, error: 8 }
+              },
+              set3: createEmptySetStats()
+            }
+          },
+          {
+            id: 'aulia',
+            teamKey: 'B',
+            name: 'Aulia',
+            position: 'Cadangan',
+            jersey: '-',
+            sets: {
+              set1: createEmptySetStats(),
+              set2: createEmptySetStats(),
+              set3: createEmptySetStats()
+            }
+          }
+        ]
+      };
+    }
+
+    let appState = loadAppState();
+
+    function loadAppState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.meta && Array.isArray(parsed.athletes)) {
+            if (!parsed.scores) {
+              parsed.scores = {
+                set1: { A: 0, B: 0 },
+                set2: { A: 0, B: 0 },
+                set3: { A: 0, B: 0 },
+                note: ''
+              };
+            }
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('Gagal memuat localStorage:', e);
+      }
+      return getPresetMatchState();
+    }
+
+    function saveAppState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn('Gagal menyimpan localStorage:', e);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. STATISTICAL CALCULATION HELPERS (SINGLE SOURCE OF TRUTH)
+    // -------------------------------------------------------------------------
+    function getActiveSetKeys() {
+      return appState.hasSet3 ? ['set1', 'set2', 'set3'] : ['set1', 'set2'];
+    }
+
+    function getSkillSetTotal(skillObj) {
+      return (Number(skillObj.sukses) || 0) + (Number(skillObj.rally) || 0) + (Number(skillObj.error) || 0);
+    }
+
+    function formatPct(num, den) {
+      if (!den || den <= 0) return '0%';
+      const val = (num / den) * 100;
+      return Number.isInteger(val) ? `${val}%` : `${val.toFixed(2).replace(/\.00$/, '')}%`;
+    }
+
+    function formatDateIndo(dateStr) {
+      if (!dateStr) return '-';
+      try {
+        const parts = dateStr.split('-');
+        if (parts.length !== 3) return dateStr;
+        const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const d = parseInt(parts[2], 10);
+        const m = months[parseInt(parts[1], 10) - 1] || parts[1];
+        return `${d} ${m} ${parts[0]}`;
+      } catch {
+        return dateStr;
+      }
+    }
+
+    function computeAthleteSummary(athlete) {
+      const setKeys = getActiveSetKeys();
+      let sukses = 0, rally = 0, error = 0, total = 0;
+      const bySkill = {};
+
+      SKILLS.forEach(s => {
+        bySkill[s.key] = { set1: 0, set2: 0, set3: 0, total: 0, sukses: 0, rally: 0, error: 0 };
+      });
+
+      setKeys.forEach(sk => {
+        const setObj = athlete.sets[sk] || createEmptySetStats();
+        SKILLS.forEach(s => {
+          const item = setObj[s.key] || { sukses: 0, rally: 0, error: 0 };
+          const rowTot = getSkillSetTotal(item);
+          bySkill[s.key][sk] = rowTot;
+          bySkill[s.key].total += rowTot;
+          bySkill[s.key].sukses += (Number(item.sukses) || 0);
+          bySkill[s.key].rally += (Number(item.rally) || 0);
+          bySkill[s.key].error += (Number(item.error) || 0);
+
+          sukses += (Number(item.sukses) || 0);
+          rally += (Number(item.rally) || 0);
+          error += (Number(item.error) || 0);
+          total += rowTot;
+        });
+      });
+
+      return { sukses, rally, error, total, pct: formatPct(sukses, total), bySkill };
+    }
+
+    function computeTeamSummary(teamKey) {
+      const teamAthletes = appState.athletes.filter(a => a.teamKey === teamKey);
+      const setKeys = getActiveSetKeys();
+      let sukses = 0, rally = 0, error = 0, total = 0;
+
+      const bySkill = {};
+      SKILLS.forEach(s => {
+        bySkill[s.key] = { set1: 0, set2: 0, set3: 0, total: 0, sukses: 0, rally: 0, error: 0 };
+      });
+
+      teamAthletes.forEach(a => {
+        const sum = computeAthleteSummary(a);
+        sukses += sum.sukses;
+        rally += sum.rally;
+        error += sum.error;
+        total += sum.total;
+
+        SKILLS.forEach(s => {
+          setKeys.forEach(sk => {
+            bySkill[s.key][sk] += sum.bySkill[s.key][sk];
+          });
+          bySkill[s.key].total += sum.bySkill[s.key].total;
+          bySkill[s.key].sukses += sum.bySkill[s.key].sukses;
+          bySkill[s.key].rally += sum.bySkill[s.key].rally;
+          bySkill[s.key].error += sum.bySkill[s.key].error;
+        });
+      });
+
+      return {
+        teamKey,
+        teamName: teamKey === 'A' ? (appState.meta.teamA || 'Tim A') : (appState.meta.teamB || 'Tim B'),
+        athletes: teamAthletes,
+        sukses,
+        rally,
+        error,
+        total,
+        pct: formatPct(sukses, total),
+        bySkill
+      };
+    }
+
+    function computeMatchScoreSummary() {
+      if (!appState.scores) {
+        appState.scores = { set1: { A: 0, B: 0 }, set2: { A: 0, B: 0 }, set3: { A: 0, B: 0 }, note: '' };
+      }
+      const setKeys = getActiveSetKeys();
+      let setsWonA = 0, setsWonB = 0;
+      let totalPointsA = 0, totalPointsB = 0;
+      const setDetails = [];
+
+      setKeys.forEach((sk, idx) => {
+        const s = appState.scores[sk] || { A: 0, B: 0 };
+        const ptsA = Number(s.A) || 0;
+        const ptsB = Number(s.B) || 0;
+        totalPointsA += ptsA;
+        totalPointsB += ptsB;
+
+        let winner = null;
+        if (ptsA > 0 || ptsB > 0) {
+          if (ptsA > ptsB) {
+            setsWonA++;
+            winner = 'A';
+          } else if (ptsB > ptsA) {
+            setsWonB++;
+            winner = 'B';
+          }
+        }
+        setDetails.push({ key: sk, label: `Set ${idx + 1}`, ptsA, ptsB, winner });
+      });
+
+      const teamAName = appState.meta.teamA || 'Tim A';
+      const teamBName = appState.meta.teamB || 'Tim B';
+      let matchWinnerName = 'Belum Selesai / Imbang';
+      let matchWinnerKey = null;
+
+      if (setsWonA > setsWonB) {
+        matchWinnerName = teamAName;
+        matchWinnerKey = 'A';
+      } else if (setsWonB > setsWonA) {
+        matchWinnerName = teamBName;
+        matchWinnerKey = 'B';
+      }
+
+      return {
+        setDetails,
+        setsWonA,
+        setsWonB,
+        totalPointsA,
+        totalPointsB,
+        matchWinnerName,
+        matchWinnerKey,
+        note: appState.scores.note || ''
+      };
+    }
+
+    function updateMatchScore(teamKey, setKey, rawVal) {
+      if (!appState.scores) {
+        appState.scores = { set1: { A: 0, B: 0 }, set2: { A: 0, B: 0 }, set3: { A: 0, B: 0 }, note: '' };
+      }
+      if (!appState.scores[setKey]) appState.scores[setKey] = { A: 0, B: 0 };
+      appState.scores[setKey][teamKey] = Math.max(0, parseInt(rawVal, 10) || 0);
+      saveAppState();
+      refreshAllViews();
+    }
+
+    function updateScoreNote(val) {
+      if (!appState.scores) {
+        appState.scores = { set1: { A: 0, B: 0 }, set2: { A: 0, B: 0 }, set3: { A: 0, B: 0 }, note: '' };
+      }
+      appState.scores.note = val;
+      saveAppState();
+      renderMatchScoreboard();
+    }
+
+    function renderMatchScoreboard() {
+      const sc = computeMatchScoreSummary();
+      const m = appState.meta;
+      const teamAName = m.teamA || 'Tim A';
+      const teamBName = m.teamB || 'Tim B';
+
+      // 1. Hero Strip Scoreboard
+      document.getElementById('heroSetsWonA').textContent = sc.setsWonA;
+      document.getElementById('heroSetsWonB').textContent = sc.setsWonB;
+      document.getElementById('heroMatchWinnerBadge').textContent =
+        sc.matchWinnerKey ? `Menang: ${sc.matchWinnerName} (${sc.setsWonA}-${sc.setsWonB})` : `Set ${sc.setsWonA} - ${sc.setsWonB}`;
+      document.getElementById('heroSetScoresSummary').innerHTML = sc.setDetails
+        .map(d => `<span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-200">${d.ptsA}-${d.ptsB}</span>`)
+        .join('');
+
+      // 2. Tab 1 Official Scoreboard Card
+      document.getElementById('tab1MatchResultStatus').textContent =
+        sc.matchWinnerKey ? `Pemenang: ${sc.matchWinnerName} (${sc.setsWonA} - ${sc.setsWonB})` : `Skor Set: ${sc.setsWonA} - ${sc.setsWonB}`;
+
+      const thSet3 = document.getElementById('thScoreSet3');
+      if (appState.hasSet3) {
+        thSet3.classList.remove('hidden');
+      } else {
+        thSet3.classList.add('hidden');
+      }
+
+      const s1 = appState.scores.set1 || { A: 0, B: 0 };
+      const s2 = appState.scores.set2 || { A: 0, B: 0 };
+      const s3 = appState.scores.set3 || { A: 0, B: 0 };
+
+      const fmtCell = (val, oppVal) => {
+        const win = val > oppVal && (val > 0 || oppVal > 0);
+        return `<td class="py-3 px-4 text-center ${win ? 'font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/20' : 'font-medium text-slate-700 dark:text-slate-300'}">${val}</td>`;
+      };
+
+      const statusBadgeA = sc.matchWinnerKey === 'A'
+        ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">MENANG</span>'
+        : sc.matchWinnerKey === 'B'
+          ? '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">KALAH</span>'
+          : '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">-</span>';
+
+      const statusBadgeB = sc.matchWinnerKey === 'B'
+        ? '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">MENANG</span>'
+        : sc.matchWinnerKey === 'A'
+          ? '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">KALAH</span>'
+          : '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">-</span>';
+
+      document.getElementById('matchScoreTableBody').innerHTML = `
+        <tr class="${sc.matchWinnerKey === 'A' ? 'bg-rose-50/40 dark:bg-rose-950/15' : ''}">
+          <td class="py-3 px-4 font-bold text-rose-700 dark:text-rose-400 whitespace-nowrap">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-600 mr-2"></span>${teamAName}
+          </td>
+          ${fmtCell(s1.A, s1.B)}
+          ${fmtCell(s2.A, s2.B)}
+          ${appState.hasSet3 ? fmtCell(s3.A, s3.B) : ''}
+          <td class="py-3 px-4 text-center font-bold text-slate-800 dark:text-slate-200">${sc.totalPointsA}</td>
+          <td class="py-3 px-4 text-center font-extrabold text-lg text-rose-600 dark:text-rose-400 bg-slate-100/80 dark:bg-slate-800/60">${sc.setsWonA}</td>
+          <td class="py-3 px-4 text-center">${statusBadgeA}</td>
+        </tr>
+        <tr class="${sc.matchWinnerKey === 'B' ? 'bg-sky-50/40 dark:bg-sky-950/15' : ''}">
+          <td class="py-3 px-4 font-bold text-sky-700 dark:text-sky-400 whitespace-nowrap">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-600 mr-2"></span>${teamBName}
+          </td>
+          ${fmtCell(s1.B, s1.A)}
+          ${fmtCell(s2.B, s2.A)}
+          ${appState.hasSet3 ? fmtCell(s3.B, s3.A) : ''}
+          <td class="py-3 px-4 text-center font-bold text-slate-800 dark:text-slate-200">${sc.totalPointsB}</td>
+          <td class="py-3 px-4 text-center font-extrabold text-lg text-sky-600 dark:text-sky-400 bg-slate-100/80 dark:bg-slate-800/60">${sc.setsWonB}</td>
+          <td class="py-3 px-4 text-center">${statusBadgeB}</td>
+        </tr>
+      `;
+
+      const noteEl = document.getElementById('matchScoreNoteDisplay');
+      if (sc.note && sc.note.trim() !== '') {
+        noteEl.textContent = `Catatan: ${sc.note}`;
+        noteEl.classList.remove('hidden');
+      } else {
+        noteEl.classList.add('hidden');
+      }
+
+      // 3. Tab 5 Score Inputs Sync
+      const inA1 = document.getElementById('inputScoreA_set1');
+      if (inA1 && document.activeElement !== inA1) inA1.value = s1.A;
+      const inA2 = document.getElementById('inputScoreA_set2');
+      if (inA2 && document.activeElement !== inA2) inA2.value = s2.A;
+      const inA3 = document.getElementById('inputScoreA_set3');
+      if (inA3 && document.activeElement !== inA3) inA3.value = s3.A;
+
+      const inB1 = document.getElementById('inputScoreB_set1');
+      if (inB1 && document.activeElement !== inB1) inB1.value = s1.B;
+      const inB2 = document.getElementById('inputScoreB_set2');
+      if (inB2 && document.activeElement !== inB2) inB2.value = s2.B;
+      const inB3 = document.getElementById('inputScoreB_set3');
+      if (inB3 && document.activeElement !== inB3) inB3.value = s3.B;
+
+      const inNote = document.getElementById('inputScoreNote');
+      if (inNote && document.activeElement !== inNote) inNote.value = sc.note;
+
+      ['thInputScoreSet3', 'tdInputScoreA_set3', 'tdInputScoreB_set3'].forEach(elId => {
+        const el = document.getElementById(elId);
+        if (el) {
+          if (appState.hasSet3) el.classList.remove('hidden');
+          else el.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('inputTotalPointsA').textContent = sc.totalPointsA;
+      document.getElementById('inputTotalPointsB').textContent = sc.totalPointsB;
+      document.getElementById('inputSetsWonA').textContent = sc.setsWonA;
+      document.getElementById('inputSetsWonB').textContent = sc.setsWonB;
+      document.getElementById('editorScorePreviewBadge').textContent =
+        sc.matchWinnerKey ? `Skor Set: ${sc.setsWonA} - ${sc.setsWonB} (${sc.matchWinnerName} Menang)` : `Skor Set: ${sc.setsWonA} - ${sc.setsWonB}`;
+
+      document.querySelectorAll('.toggle-set3-text').forEach(el => {
+        el.textContent = appState.hasSet3 ? 'Nonaktifkan Set 3 (Tie Break)' : 'Aktifkan Set 3 (Tie Break)';
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. UI NOTIFICATIONS & MODAL HELPERS
+    // -------------------------------------------------------------------------
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const bg = type === 'success' ? 'bg-emerald-600' : type === 'info' ? 'bg-[#1E3A5F]' : 'bg-rose-600';
+      el.className = `${bg} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2 pointer-events-auto transition-all duration-300`;
+      el.innerHTML = `<i data-lucide="check-circle" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+      container.appendChild(el);
+      lucide.createIcons();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    let pendingConfirmCallback = null;
+    function openConfirmModal(title, message, callback) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      pendingConfirmCallback = callback;
+      const modal = document.getElementById('confirmModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirmModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingConfirmCallback = null;
+    }
+
+    document.getElementById('confirmActionBtn').addEventListener('click', () => {
+      if (typeof pendingConfirmCallback === 'function') {
+        pendingConfirmCallback();
+      }
+      closeConfirmModal();
+    });
+
+    // -------------------------------------------------------------------------
+    // 4. METADATA SYNC & ACTIONS
+    // -------------------------------------------------------------------------
+    function toggleQuickMetaForm() {
+      const drawer = document.getElementById('quickMetaDrawer');
+      const chevron = document.getElementById('quickMetaChevron');
+      const isHidden = drawer.classList.toggle('hidden');
+      chevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+    }
+
+    function syncMetadata(inputEl) {
+      const field = inputEl.getAttribute('data-meta');
+      appState.meta[field] = inputEl.value;
+      // Sync all inputs sharing the same data-meta attribute
+      document.querySelectorAll(`.meta-input[data-meta="${field}"]`).forEach(el => {
+        if (el !== inputEl) el.value = inputEl.value;
+      });
+      saveAppState();
+      refreshAllViews();
+    }
+
+    function populateMetadataInputs() {
+      Object.keys(appState.meta).forEach(key => {
+        document.querySelectorAll(`.meta-input[data-meta="${key}"]`).forEach(el => {
+          el.value = appState.meta[key] || '';
+        });
+      });
+    }
+
+    function confirmNewEmptyMatch() {
+      openConfirmModal(
+        'Mulai Pertandingan Baru (Kosongkan Data)?',
+        'Seluruh statistik saat ini akan dikosongkan dan diganti dengan template pertandingan baru (3 pemain inti per tim) siap input. Lanjutkan?',
+        () => {
+          appState = {
+            meta: {
+              teamA: 'Tim A',
+              teamB: 'Tim B',
+              date: new Date().toISOString().slice(0, 10),
+              eventName: 'Kejuaraan Sepak Takraw',
+              category: 'Regu Putri',
+              location: 'GOR Pertandingan'
+            },
+            scores: {
+              set1: { A: 0, B: 0 },
+              set2: { A: 0, B: 0 },
+              set3: { A: 0, B: 0 },
+              note: ''
+            },
+            hasSet3: false,
+            activeEditorAthleteId: 'a1',
+            activeEditorSet: 'set1',
+            athletes: [
+              { id: 'a1', teamKey: 'A', name: 'Pemain A1 (Tekong)', position: 'Tekong', jersey: '1', sets: { set1: createEmptySetStats(), set2: createEmptySetStats(), set3: createEmptySetStats() } },
+              { id: 'a2', teamKey: 'A', name: 'Pemain A2 (Feeder)', position: 'Feeder', jersey: '2', sets: { set1: createEmptySetStats(), set2: createEmptySetStats(), set3: createEmptySetStats() } },
+              { id: 'a3', teamKey: 'A', name: 'Pemain A3 (Smash)', position: 'Smash', jersey: '3', sets: { set1: createEmptySetStats(), set2: createEmptySetStats(), set3: createEmptySetStats() } },
+              { id: 'b1', teamKey: 'B', name: 'Pemain B1 (Tekong)', position: 'Tekong', jersey: '1', sets: { set1: createEmptySetStats(), set2: createEmptySetStats(), set3: createEmptySetStats() } },
+              { id: 'b2', teamKey: 'B', name: 'Pemain B2 (Feeder)', position: 'Feeder', jersey: '2', sets: { set1: createEmptySetStats(), set2: createEmptySetStats(), set3: createEmptySetStats() } },
+              { id: 'b3', teamKey: 'B', name: 'Pemain B3 (Smash)', position: 'Smash', jersey: '3', sets: { set1: createEmptySetStats(), set2: createEmptySetStats(), set3: createEmptySetStats() } }
+            ]
+          };
+          saveAppState();
+          populateMetadataInputs();
+          refreshAllViews();
+          showToast('Template pertandingan baru siap diisi!');
+        }
+      );
+    }
+
+    function confirmLoadPreset() {
+      openConfirmModal(
+        'Muat Data Contoh (Jawa Tengah vs Jawa Timur)?',
+        'Data saat ini akan diganti dengan dataset lengkap pertandingan Jawa Tengah vs Jawa Timur (Set 1 & Set 2). Lanjutkan?',
+        () => {
+          appState = getPresetMatchState();
+          saveAppState();
+          populateMetadataInputs();
+          refreshAllViews();
+          showToast('Data contoh Jawa Tengah vs Jawa Timur berhasil dimuat!');
+        }
+      );
+    }
+
+    function exportJSONBackup() {
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(appState, null, 2));
+      const a = document.createElement('a');
+      a.setAttribute('href', dataStr);
+      const safeTitle = `${appState.meta.teamA}_vs_${appState.meta.teamB}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+      a.setAttribute('download', `Data_Pertandingan_${safeTitle}.json`);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast('File cadangan JSON berhasil diunduh.');
+    }
+
+    function importJSONBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && parsed.meta && Array.isArray(parsed.athletes)) {
+            appState = parsed;
+            saveAppState();
+            populateMetadataInputs();
+            refreshAllViews();
+            showToast('Data JSON berhasil dipulihkan!');
+          } else {
+            showToast('Format file JSON tidak valid.', 'error');
+          }
+        } catch {
+          showToast('Gagal membaca file JSON.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. SQUAD MANAGEMENT & LIVE STATISTIC EDITOR
+    // -------------------------------------------------------------------------
+    function handleAddAthlete(event) {
+      event.preventDefault();
+      const teamKey = document.getElementById('newAthleteTeam').value;
+      const name = document.getElementById('newAthleteName').value.trim();
+      const position = document.getElementById('newAthletePos').value;
+      const jersey = document.getElementById('newAthleteJersey').value.trim() || '-';
+
+      if (!name) return;
+
+      const newId = 'ath_' + Date.now();
+      appState.athletes.push({
+        id: newId,
+        teamKey,
+        name,
+        position,
+        jersey,
+        sets: {
+          set1: createEmptySetStats(),
+          set2: createEmptySetStats(),
+          set3: createEmptySetStats()
+        }
+      });
+      appState.activeEditorAthleteId = newId;
+      saveAppState();
+
+      document.getElementById('newAthleteName').value = '';
+      document.getElementById('newAthleteJersey').value = '';
+
+      refreshAllViews();
+      showToast(`Atlet "${name}" ditambahkan ke ${teamKey === 'A' ? appState.meta.teamA : appState.meta.teamB}.`);
+    }
+
+    function deleteAthlete(id) {
+      const target = appState.athletes.find(a => a.id === id);
+      if (!target) return;
+      openConfirmModal(
+        `Hapus Atlet "${target.name}"?`,
+        `Seluruh data statistik milik ${target.name} akan dihapus dari pertandingan ini.`,
+        () => {
+          appState.athletes = appState.athletes.filter(a => a.id !== id);
+          if (appState.activeEditorAthleteId === id) {
+            appState.activeEditorAthleteId = appState.athletes[0] ? appState.athletes[0].id : null;
+          }
+          saveAppState();
+          refreshAllViews();
+          showToast(`Atlet "${target.name}" telah dihapus.`);
+        }
+      );
+    }
+
+    function selectEditorAthlete(id) {
+      appState.activeEditorAthleteId = id;
+      saveAppState();
+      renderInputEditorPane();
+    }
+
+    function selectEditorSet(setKey) {
+      appState.activeEditorSet = setKey;
+      saveAppState();
+      renderInputEditorPane();
+    }
+
+    function toggleSet3() {
+      appState.hasSet3 = !appState.hasSet3;
+      if (!appState.hasSet3 && appState.activeEditorSet === 'set3') {
+        appState.activeEditorSet = 'set1';
+      }
+      saveAppState();
+      refreshAllViews();
+      showToast(appState.hasSet3 ? 'Set 3 (Tie Break) diaktifkan.' : 'Set 3 disembunyikan.');
+    }
+
+    function adjustAthleteStat(athleteId, setKey, skillKey, metricKey, delta) {
+      const ath = appState.athletes.find(a => a.id === athleteId);
+      if (!ath) return;
+      if (!ath.sets[setKey]) ath.sets[setKey] = createEmptySetStats();
+      const curr = Number(ath.sets[setKey][skillKey][metricKey]) || 0;
+      const next = Math.max(0, curr + delta);
+      ath.sets[setKey][skillKey][metricKey] = next;
+      saveAppState();
+      refreshAllViews();
+    }
+
+    function setAthleteStatDirect(athleteId, setKey, skillKey, metricKey, rawValue) {
+      const ath = appState.athletes.find(a => a.id === athleteId);
+      if (!ath) return;
+      if (!ath.sets[setKey]) ath.sets[setKey] = createEmptySetStats();
+      const val = Math.max(0, parseInt(rawValue, 10) || 0);
+      ath.sets[setKey][skillKey][metricKey] = val;
+      saveAppState();
+      refreshAllViews();
+    }
+
+    function updateAthleteProfileField(athleteId, field, value) {
+      const ath = appState.athletes.find(a => a.id === athleteId);
+      if (!ath) return;
+      ath[field] = value;
+      saveAppState();
+      refreshAllViews();
+    }
+
+    function renderInputEditorPane() {
+      const toggleBtn = document.getElementById('toggleSet3Label');
+      if (toggleBtn) {
+        toggleBtn.textContent = appState.hasSet3 ? 'Nonaktifkan Set 3 (Tie Break)' : 'Aktifkan Set 3 (Tie Break)';
+      }
+
+      const teamAPlayers = appState.athletes.filter(a => a.teamKey === 'A');
+      const teamBPlayers = appState.athletes.filter(a => a.teamKey === 'B');
+
+      document.getElementById('countSquadA').textContent = teamAPlayers.length;
+      document.getElementById('countSquadB').textContent = teamBPlayers.length;
+
+      const renderSquadBtn = (a) => {
+        const isSelected = a.id === appState.activeEditorAthleteId;
+        const sum = computeAthleteSummary(a);
+        const activeStyle = isSelected
+          ? (a.teamKey === 'A'
+              ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+              : 'bg-sky-600 text-white border-sky-600 shadow-sm')
+          : 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/70 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700';
+
+        return `
+          <button onclick="selectEditorAthlete('${a.id}')" class="w-full text-left px-3 py-2.5 rounded-xl border transition flex items-center justify-between gap-2 ${activeStyle}">
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate">${a.name}</div>
+              <div class="text-[11px] ${isSelected ? 'text-white/80' : 'text-slate-500 dark:text-slate-400'}">${a.position} ${a.jersey !== '-' ? '• #' + a.jersey : ''}</div>
+            </div>
+            <span class="text-xs font-extrabold tabular-nums px-2 py-0.5 rounded-lg ${isSelected ? 'bg-black/20 text-white' : 'bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-200'}">${sum.total}</span>
+          </button>
+        `;
+      };
+
+      document.getElementById('editorSquadListA').innerHTML = teamAPlayers.map(renderSquadBtn).join('') || '<p class="text-xs text-slate-400 italic">Belum ada atlet</p>';
+      document.getElementById('editorSquadListB').innerHTML = teamBPlayers.map(renderSquadBtn).join('') || '<p class="text-xs text-slate-400 italic">Belum ada atlet</p>';
+
+      const pane = document.getElementById('activeAthleteEditorPane');
+      let activeAth = appState.athletes.find(a => a.id === appState.activeEditorAthleteId);
+      if (!activeAth && appState.athletes.length > 0) {
+        activeAth = appState.athletes[0];
+        appState.activeEditorAthleteId = activeAth.id;
+      }
+
+      if (!activeAth) {
+        pane.innerHTML = `
+          <div class="border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center text-slate-500">
+            Belum ada atlet terdaftar. Silakan tambahkan atlet baru pada form di atas.
+          </div>
+        `;
+        return;
+      }
+
+      const activeSet = appState.activeEditorSet;
+      const setStats = activeAth.sets[activeSet] || createEmptySetStats();
+      const setKeys = getActiveSetKeys();
+      const teamLabel = activeAth.teamKey === 'A' ? appState.meta.teamA : appState.meta.teamB;
+      const badgeColor = activeAth.teamKey === 'A' ? 'bg-rose-600' : 'bg-sky-600';
+
+      let setSukses = 0, setRally = 0, setError = 0, setTotal = 0;
+      SKILLS.forEach(s => {
+        const it = setStats[s.key] || { sukses: 0, rally: 0, error: 0 };
+        setSukses += Number(it.sukses) || 0;
+        setRally += Number(it.rally) || 0;
+        setError += Number(it.error) || 0;
+        setTotal += getSkillSetTotal(it);
+      });
+
+      pane.innerHTML = `
+        <div class="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden bg-slate-50/50 dark:bg-slate-900/60">
+          <!-- Athlete Header & Inline Profile Edit -->
+          <div class="p-4 bg-white dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5 flex-1">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-bold text-white ${badgeColor}">${teamLabel}</span>
+              <input type="text" value="${activeAth.name}" onchange="updateAthleteProfileField('${activeAth.id}', 'name', this.value)" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" title="Edit Nama Atlet" />
+              <select onchange="updateAthleteProfileField('${activeAth.id}', 'position', this.value)" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-semibold">
+                <option value="Tekong" ${activeAth.position === 'Tekong' ? 'selected' : ''}>Tekong</option>
+                <option value="Feeder" ${activeAth.position === 'Feeder' ? 'selected' : ''}>Feeder</option>
+                <option value="Smash" ${activeAth.position === 'Smash' ? 'selected' : ''}>Smash</option>
+                <option value="Cadangan" ${activeAth.position === 'Cadangan' ? 'selected' : ''}>Cadangan</option>
+              </select>
+              <div class="flex items-center gap-1 text-xs text-slate-500">
+                <span>No:</span>
+                <input type="text" value="${activeAth.jersey}" onchange="updateAthleteProfileField('${activeAth.id}', 'jersey', this.value)" class="w-12 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-center" />
+              </div>
+            </div>
+
+            <button onclick="deleteAthlete('${activeAth.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 transition self-start sm:self-auto">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus Atlet
+            </button>
+          </div>
+
+          <!-- Set Switcher Tabs -->
+          <div class="px-4 py-3 bg-slate-100/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              ${setKeys.map((sk, idx) => `
+                <button onclick="selectEditorSet('${sk}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${activeSet === sk ? 'bg-[#1E3A5F] text-white dark:bg-emerald-600 shadow-sm' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'}">
+                  Set ${idx + 1} ${sk === 'set3' ? '(Tie Break)' : ''}
+                </button>
+              `).join('')}
+            </div>
+            <div class="text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+              Total ${activeSet.toUpperCase()}: <span class="font-extrabold text-slate-900 dark:text-white">${setTotal} Aksi</span> (${formatPct(setSukses, setTotal)} Sukses)
+            </div>
+          </div>
+
+          <!-- Interactive Live Counter Grid -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm tabular-nums">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300">
+                  <th class="py-3 px-4 text-left font-bold">Keterampilan</th>
+                  <th class="py-3 px-3 text-center font-bold text-emerald-600 dark:text-emerald-400">Sukses / Ace</th>
+                  <th class="py-3 px-3 text-center font-bold text-amber-600 dark:text-amber-400">Rally</th>
+                  <th class="py-3 px-3 text-center font-bold text-rose-600 dark:text-rose-400">Error</th>
+                  <th class="py-3 px-3 text-right font-bold">Total</th>
+                  <th class="py-3 px-4 text-right font-bold">Sukses (%)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                ${SKILLS.map(s => {
+                  const st = setStats[s.key] || { sukses: 0, rally: 0, error: 0 };
+                  const rowTotal = getSkillSetTotal(st);
+                  return `
+                    <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/30">
+                      <td class="py-3 px-4 font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">${s.label}</td>
+                      ${['sukses', 'rally', 'error'].map(m => {
+                        const val = Number(st[m]) || 0;
+                        const btnPlusColor = m === 'sukses'
+                          ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                          : m === 'rally'
+                            ? 'bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                            : 'bg-rose-100 hover:bg-rose-200 text-rose-800 dark:bg-rose-950 dark:text-rose-300';
+                        return `
+                          <td class="py-2.5 px-2 text-center">
+                            <div class="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+                              <button type="button" onclick="adjustAthleteStat('${activeAth.id}', '${activeSet}', '${s.key}', '${m}', -1)" class="w-7 h-7 rounded-lg bg-white dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 font-bold text-slate-700 dark:text-slate-200 flex items-center justify-center transition">-</button>
+                              <input type="number" min="0" value="${val}" onchange="setAthleteStatDirect('${activeAth.id}', '${activeSet}', '${s.key}', '${m}', this.value)" class="w-11 text-center bg-transparent font-extrabold text-sm text-slate-900 dark:text-white focus:outline-none" />
+                              <button type="button" onclick="adjustAthleteStat('${activeAth.id}', '${activeSet}', '${s.key}', '${m}', 1)" class="w-7 h-7 rounded-lg font-bold flex items-center justify-center transition ${btnPlusColor}">+1</button>
+                            </div>
+                          </td>
+                        `;
+                      }).join('')}
+                      <td class="py-3 px-3 text-right font-extrabold text-slate-900 dark:text-white">${rowTotal}</td>
+                      <td class="py-3 px-4 text-right font-bold text-emerald-600 dark:text-emerald-400">${formatPct(st.sukses, rowTotal)}</td>
+                    </tr>
+                  `;
+                }).join('')}
+                <tr class="bg-slate-100 dark:bg-slate-800 font-extrabold text-slate-900 dark:text-white border-t-2 border-slate-300 dark:border-slate-700">
+                  <td class="py-3 px-4">TOTAL ${activeSet.toUpperCase()}</td>
+                  <td class="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400">${setSukses}</td>
+                  <td class="py-3 px-3 text-center text-amber-600 dark:text-amber-400">${setRally}</td>
+                  <td class="py-3 px-3 text-center text-rose-600 dark:text-rose-400">${setError}</td>
+                  <td class="py-3 px-3 text-right">${setTotal}</td>
+                  <td class="py-3 px-4 text-right">${formatPct(setSukses, setTotal)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. RENDER ALL DASHBOARD VIEWS REACTIVELY
+    // -------------------------------------------------------------------------
+    function refreshAllViews() {
+      const sumA = computeTeamSummary('A');
+      const sumB = computeTeamSummary('B');
+      const m = appState.meta;
+      const formattedDate = formatDateIndo(m.date);
+
+      // Update Header & Print Kop
+      document.getElementById('headerEventText').textContent = m.eventName || 'Kejuaraan Sepak Takraw';
+      document.getElementById('headerTeamA').textContent = m.teamA || 'Tim A';
+      document.getElementById('headerTeamB').textContent = m.teamB || 'Tim B';
+      document.getElementById('headerCategoryText').textContent = m.category || '-';
+      document.getElementById('headerDateText').textContent = formattedDate;
+      document.getElementById('headerLocationText').textContent = m.location || '-';
+
+      document.getElementById('printEventTitle').textContent = m.eventName || 'Kejuaraan Sepak Takraw';
+      document.getElementById('printMatchSubtitle').textContent = `Kategori / Nomor: ${m.category || '-'}  •  Lokasi: ${m.location || '-'}  •  Tanggal: ${formattedDate}`;
+      document.getElementById('printTeamsTitle').textContent = `${m.teamA || 'Tim A'} vs ${m.teamB || 'Tim B'}`;
+
+      // Update Tab 1 Match Info Card
+      document.getElementById('cardEventName').textContent = m.eventName || '-';
+      document.getElementById('cardCategory').textContent = m.category || '-';
+      document.getElementById('cardDate').textContent = formattedDate;
+      document.getElementById('cardLocation').textContent = m.location || '-';
+
+      // Update Dynamic Team Name Labels across UI
+      document.querySelectorAll('.label-teamA').forEach(el => el.textContent = m.teamA || 'Tim A');
+      document.querySelectorAll('.label-teamB').forEach(el => el.textContent = m.teamB || 'Tim B');
+
+      document.getElementById('optFilterTeamA').textContent = m.teamA || 'Tim A';
+      document.getElementById('optFilterTeamB').textContent = m.teamB || 'Tim B';
+      document.getElementById('optAddTeamA').textContent = `Tim A (${m.teamA || 'Tim A'})`;
+      document.getElementById('optAddTeamB').textContent = `Tim B (${m.teamB || 'Tim B'})`;
+
+      // Update Hero Scoreboard Cards
+      document.getElementById('heroTeamAName').textContent = m.teamA || 'Tim A';
+      document.getElementById('heroTeamBName').textContent = m.teamB || 'Tim B';
+      const intiA = sumA.athletes.filter(a => a.position !== 'Cadangan').map(a => a.name).join(', ') || '-';
+      const intiB = sumB.athletes.filter(a => a.position !== 'Cadangan').map(a => a.name).join(', ') || '-';
+      document.getElementById('heroTeamASquad').textContent = `Inti: ${intiA}`;
+      document.getElementById('heroTeamBSquad').textContent = `Inti: ${intiB}`;
+      document.getElementById('heroTeamATotal').textContent = sumA.total;
+      document.getElementById('heroTeamBTotal').textContent = sumB.total;
+      document.getElementById('heroTeamAEff').textContent = `${sumA.pct} Sukses (${sumA.sukses} Ace/Sukses)`;
+      document.getElementById('heroTeamBEff').textContent = `${sumB.pct} Sukses (${sumB.sukses} Ace/Sukses)`;
+
+      document.getElementById('heroCompareService').innerHTML = `<span class="text-rose-400">${sumA.bySkill.service.total}</span> : <span class="text-sky-400">${sumB.bySkill.service.total}</span>`;
+      document.getElementById('heroCompareSmash').innerHTML = `<span class="text-rose-400">${sumA.bySkill.smash.total}</span> : <span class="text-sky-400">${sumB.bySkill.smash.total}</span>`;
+      document.getElementById('heroCompareBlock').innerHTML = `<span class="text-rose-400">${sumA.bySkill.block.total}</span> : <span class="text-sky-400">${sumB.bySkill.block.total}</span>`;
+
+      // Render Sections
+      renderMatchScoreboard();
+      renderKPIGrid(sumA, sumB);
+      renderMatchStatTables(sumA, sumB);
+      renderPerPosisi(sumA, sumB);
+      renderAthletes();
+      renderAllSheets();
+      renderInputEditorPane();
+      initCharts(sumA, sumB);
+      lucide.createIcons();
+    }
+
+    function renderKPIGrid(sumA, sumB) {
+      const container = document.getElementById('kpiGridContainer');
+      container.innerHTML = SKILLS.map(s => {
+        const valA = sumA.bySkill[s.key].total;
+        const valB = sumB.bySkill[s.key].total;
+        const tot = valA + valB;
+        const pctA = tot > 0 ? (valA / tot) * 100 : 50;
+        const pctB = tot > 0 ? (valB / tot) * 100 : 50;
+
+        return `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">${s.label}</div>
+            <div class="mt-2 flex items-baseline justify-between">
+              <span class="text-xl font-extrabold text-rose-600 dark:text-rose-400 tabular-nums">${valA}</span>
+              <span class="text-xs text-slate-400">vs</span>
+              <span class="text-xl font-extrabold text-sky-600 dark:text-sky-400 tabular-nums">${valB}</span>
+            </div>
+            <div class="mt-2 w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden flex">
+              <div class="bg-rose-500 h-full transition-all duration-300" style="width: ${pctA}%"></div>
+              <div class="bg-sky-500 h-full transition-all duration-300" style="width: ${pctB}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMatchStatTables(sumA, sumB) {
+      const container = document.getElementById('matchStatTablesContainer');
+      const setKeys = getActiveSetKeys();
+      const colsPerSkill = setKeys.length + 1;
+
+      const buildTeamTable = (teamSum, theme) => {
+        const isA = theme === 'A';
+        const headerBg = isA ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-100 dark:border-rose-900/50' : 'bg-sky-50 dark:bg-sky-950/40 border-sky-100 dark:border-sky-900/50';
+        const dotColor = isA ? 'bg-rose-600' : 'bg-sky-600';
+        const titleColor = isA ? 'text-rose-950 dark:text-rose-200' : 'text-sky-950 dark:text-sky-200';
+        const badgeBg = isA ? 'bg-rose-600 text-white' : 'bg-sky-600 text-white';
+        const posBadge = isA ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' : 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300';
+
+        return `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden print-break">
+            <div class="px-5 py-4 ${headerBg} border-b flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="w-3 h-3 rounded-full ${dotColor}"></span>
+                <h3 class="text-base font-bold ${titleColor}">Match Statistik — TEAM ${teamSum.teamName.toUpperCase()}</h3>
+              </div>
+              <span class="text-xs font-semibold px-2.5 py-1 rounded-lg ${badgeBg}">${teamSum.athletes.length} Atlet Terdaftar</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs sm:text-sm text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                    <th rowspan="2" class="py-3 px-3 font-bold border-r border-slate-200 dark:border-slate-700">No</th>
+                    <th rowspan="2" class="py-3 px-3 font-bold border-r border-slate-200 dark:border-slate-700">Nama Atlet</th>
+                    <th rowspan="2" class="py-3 px-3 font-bold border-r border-slate-200 dark:border-slate-700">Posisi</th>
+                    ${SKILLS.map((s, idx) => `
+                      <th colspan="${colsPerSkill}" class="py-2 px-2 text-center font-bold ${idx < SKILLS.length - 1 ? 'border-r border-slate-200 dark:border-slate-700' : ''} ${idx % 2 === 0 ? 'bg-slate-200/50 dark:bg-slate-800' : ''}">${s.label}</th>
+                    `).join('')}
+                  </tr>
+                  <tr class="bg-slate-50 dark:bg-slate-800/40 text-[11px] font-semibold text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                    ${SKILLS.map((s, idx) => `
+                      ${setKeys.map((_, sIdx) => `<th class="py-2 px-2 text-right">S${sIdx + 1}</th>`).join('')}
+                      <th class="py-2 px-2 text-right font-bold text-slate-800 dark:text-slate-200 ${idx < SKILLS.length - 1 ? 'border-r border-slate-200 dark:border-slate-700' : ''}">Tot</th>
+                    `).join('')}
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800 tabular-nums">
+                  ${teamSum.athletes.map((a, idx) => {
+                    const aSum = computeAthleteSummary(a);
+                    const isSub = a.position === 'Cadangan';
+                    const rowStyle = isSub ? 'text-slate-400 dark:text-slate-500 bg-slate-50/50 dark:bg-slate-900/40' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40';
+                    return `
+                      <tr class="${rowStyle} transition-colors">
+                        <td class="py-2.5 px-3 font-medium border-r border-slate-200 dark:border-slate-800">${idx + 1}</td>
+                        <td class="py-2.5 px-3 font-semibold text-slate-900 dark:text-slate-100 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">${a.name}</td>
+                        <td class="py-2.5 px-3 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">
+                          <span class="px-2 py-0.5 rounded text-xs font-medium ${isSub ? 'bg-slate-100 text-slate-500 dark:bg-slate-800' : posBadge}">${a.position}</span>
+                        </td>
+                        ${SKILLS.map((s, sIdx) => {
+                          const skObj = aSum.bySkill[s.key];
+                          const br = sIdx < SKILLS.length - 1 ? 'border-r border-slate-200 dark:border-slate-800' : '';
+                          return `
+                            ${setKeys.map(sk => `<td class="py-2.5 px-2 text-right">${skObj[sk]}</td>`).join('')}
+                            <td class="py-2.5 px-2 text-right font-bold text-slate-900 dark:text-white bg-slate-50/70 dark:bg-slate-800/30 ${br}">${skObj.total}</td>
+                          `;
+                        }).join('')}
+                      </tr>
+                    `;
+                  }).join('')}
+                  <tr class="bg-slate-100 dark:bg-slate-800 font-bold text-slate-900 dark:text-white border-t-2 border-slate-300 dark:border-slate-700">
+                    <td colspan="3" class="py-3 px-3 text-right uppercase tracking-wider text-xs border-r border-slate-200 dark:border-slate-700">Total Tim ${teamSum.teamName}</td>
+                    ${SKILLS.map((s, sIdx) => {
+                      const skObj = teamSum.bySkill[s.key];
+                      const br = sIdx < SKILLS.length - 1 ? 'border-r border-slate-200 dark:border-slate-700' : '';
+                      return `
+                        ${setKeys.map(sk => `<td class="py-2.5 px-2 text-right">${skObj[sk]}</td>`).join('')}
+                        <td class="py-2.5 px-2 text-right font-extrabold bg-slate-200/60 dark:bg-slate-700/50 ${br}">${skObj.total}</td>
+                      `;
+                    }).join('')}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      };
+
+      container.innerHTML = buildTeamTable(sumA, 'A') + buildTeamTable(sumB, 'B');
+    }
+
+    function renderPerPosisi(sumA, sumB) {
+      const container = document.getElementById('perPosisiContainer');
+      const posDefinitions = [
+        { pos: 'Tekong', title: 'Posisi: Tekong', skills: ['service', 'receive', 'defense', 'set'] },
+        { pos: 'Feeder', title: 'Posisi: Feeder', skills: ['receive', 'defense', 'set'] },
+        { pos: 'Smash',  title: 'Posisi: Smash',  skills: ['smash', 'receive', 'block'] }
+      ];
+
+      const teams = [
+        { sum: sumA, badge: 'bg-rose-600 text-white', headerBg: 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/50', titleColor: 'text-rose-950 dark:text-rose-200' },
+        { sum: sumB, badge: 'bg-sky-600 text-white', headerBg: 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-900/50', titleColor: 'text-sky-950 dark:text-sky-200' }
+      ];
+
+      container.innerHTML = teams.map(t => {
+        return `
+          <div class="space-y-4">
+            <div class="px-4 py-3 rounded-2xl border ${t.headerBg} flex items-center justify-between">
+              <h3 class="font-bold text-base ${t.titleColor}">TEAM ${t.sum.teamName.toUpperCase()}</h3>
+              <span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${t.badge}">Analisis Per Posisi</span>
+            </div>
+
+            ${posDefinitions.map(pd => {
+              const posAthletes = t.sum.athletes.filter(a => a.position === pd.pos);
+              if (posAthletes.length === 0) {
+                return `
+                  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 text-xs text-slate-400">
+                    <strong>${pd.title}</strong> — Belum ada atlet dengan posisi ${pd.pos} pada tim ini.
+                  </div>
+                `;
+              }
+              const isSingle = posAthletes.length === 1;
+              return `
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden print-break">
+                  <div class="px-4 py-3 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                    <span class="font-bold text-sm text-slate-900 dark:text-white">${pd.title}</span>
+                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Atlet: ${posAthletes.map(a => a.name).join(' & ')}</span>
+                  </div>
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-sm tabular-nums">
+                      <thead>
+                        <tr class="border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-50/50 dark:bg-slate-900">
+                          <th class="py-2.5 px-4 text-left">Keterampilan</th>
+                          ${posAthletes.map(a => `<th class="py-2.5 px-4 text-right">${a.name}</th>`).join('')}
+                          ${!isSingle ? `<th class="py-2.5 px-4 text-right font-bold text-slate-800 dark:text-slate-200">Total</th>` : ''}
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        ${pd.skills.map(skKey => {
+                          const skObj = SKILLS.find(s => s.key === skKey);
+                          let rowTotal = 0;
+                          const vals = posAthletes.map(a => {
+                            const v = computeAthleteSummary(a).bySkill[skKey].total;
+                            rowTotal += v;
+                            return v;
+                          });
+                          return `
+                            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                              <td class="py-2.5 px-4 font-medium text-slate-800 dark:text-slate-200">${skObj.label}</td>
+                              ${vals.map(v => `<td class="py-2.5 px-4 text-right">${v}</td>`).join('')}
+                              ${!isSingle ? `<td class="py-2.5 px-4 text-right font-bold text-slate-900 dark:text-white bg-slate-50/70 dark:bg-slate-800/30">${rowTotal}</td>` : ''}
+                            </tr>
+                          `;
+                        }).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. RENDER TAB 3: PROFIL & STATISTIK DETAIL ATLET
+    // -------------------------------------------------------------------------
+    let athleteCharts = [];
+
+    function renderAthletes() {
+      const teamFilter = document.getElementById('filterTeam').value;
+      const posFilter = document.getElementById('filterPosition').value;
+      const container = document.getElementById('athletesContainer');
+      const pillsContainer = document.getElementById('athletePills');
+
+      athleteCharts.forEach(c => c.destroy());
+      athleteCharts = [];
+
+      const filtered = appState.athletes.filter(a => {
+        const matchTeam = teamFilter === 'ALL' || a.teamKey === teamFilter;
+        const matchPos = posFilter === 'ALL' || a.position === posFilter;
+        return matchTeam && matchPos;
+      });
+
+      pillsContainer.innerHTML = filtered.map(a => {
+        const isA = a.teamKey === 'A';
+        const badgeStyle = isA
+          ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800'
+          : 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800';
+        return `
+          <a href="#card-${a.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${badgeStyle}">
+            <span>${a.name}</span>
+            <span class="opacity-75">(${a.position})</span>
+          </a>
+        `;
+      }).join('');
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-10 text-center border border-slate-200 dark:border-slate-800">
+            <p class="text-slate-500 dark:text-slate-400 font-medium">Tidak ada atlet yang sesuai dengan filter tim dan posisi yang dipilih.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const setKeys = getActiveSetKeys();
+
+      container.innerHTML = filtered.map(a => {
+        const isA = a.teamKey === 'A';
+        const teamName = isA ? (appState.meta.teamA || 'Tim A') : (appState.meta.teamB || 'Tim B');
+        const headerGradient = isA ? 'from-rose-600 to-rose-700' : 'from-sky-600 to-sky-700';
+        const aSum = computeAthleteSummary(a);
+
+        return `
+          <article id="card-${a.id}" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden scroll-mt-20 print-break">
+            <!-- Athlete Identity Header -->
+            <div class="bg-gradient-to-r ${headerGradient} text-white px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center font-display font-extrabold text-xl border border-white/25">
+                  ${a.name.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-black/25">${teamName}</span>
+                    <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-white/20">No. Punggung: ${a.jersey}</span>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-500/30 border border-emerald-300/30">Efektivitas: ${aSum.pct}</span>
+                  </div>
+                  <h3 class="text-xl font-extrabold tracking-tight mt-1">${a.name.toUpperCase()}</h3>
+                  <p class="text-xs text-white/90">Posisi: <strong>${a.position}</strong></p>
+                </div>
+              </div>
+
+              <!-- Combined Multi-Set Summary Badges -->
+              <div class="grid grid-cols-4 gap-2 bg-black/20 p-2.5 rounded-xl border border-white/15 text-center tabular-nums">
+                <div>
+                  <div class="text-[10px] uppercase text-white/75">Sukses/Ace</div>
+                  <div class="text-base font-extrabold text-emerald-300">${aSum.sukses}</div>
+                </div>
+                <div>
+                  <div class="text-[10px] uppercase text-white/75">Rally</div>
+                  <div class="text-base font-extrabold text-amber-300">${aSum.rally}</div>
+                </div>
+                <div>
+                  <div class="text-[10px] uppercase text-white/75">Error</div>
+                  <div class="text-base font-extrabold text-rose-200">${aSum.error}</div>
+                </div>
+                <div>
+                  <div class="text-[10px] uppercase text-white/75">Total Aksi</div>
+                  <div class="text-base font-extrabold text-white">${aSum.total}</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Set Tables + Mini Chart -->
+            <div class="p-5 space-y-6">
+              <div class="grid grid-cols-1 ${setKeys.length === 3 ? 'xl:grid-cols-3' : 'xl:grid-cols-2'} gap-5">
+                ${setKeys.map((sk, idx) => {
+                  const sObj = a.sets[sk] || createEmptySetStats();
+                  let sTot = 0;
+                  SKILLS.forEach(s => sTot += getSkillSetTotal(sObj[s.key] || {}));
+                  return `
+                    <div class="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                      <div class="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 font-bold text-xs uppercase tracking-wider text-slate-700 dark:text-slate-200 flex justify-between items-center">
+                        <span>Statistik Set ${idx + 1} ${sk === 'set3' ? '(Tie Break)' : ''}</span>
+                        <span class="text-slate-500 dark:text-slate-400">Total: ${sTot} Aksi</span>
+                      </div>
+                      <div class="overflow-x-auto">
+                        ${renderAthleteSetTable(sObj)}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- Mini Per-Set Comparison Chart -->
+              <div class="bg-slate-50 dark:bg-slate-800/40 rounded-xl p-4 border border-slate-200/80 dark:border-slate-800">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-bold text-slate-700 dark:text-slate-300">Visualisasi Performa Per Set — ${a.name}</span>
+                  <span class="text-[11px] text-slate-500">Perbandingan Sukses/Ace, Rally, dan Error</span>
+                </div>
+                <div class="h-44 w-full">
+                  <canvas id="chart-athlete-${a.id}"></canvas>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+
+      // Render mini charts for filtered athletes
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#cbd5e1' : '#475569';
+      const gridColor = isDark ? 'rgba(148, 163, 184, 0.15)' : 'rgba(148, 163, 184, 0.25)';
+
+      filtered.forEach(a => {
+        const ctx = document.getElementById(`chart-athlete-${a.id}`);
+        if (!ctx) return;
+
+        const datasets = setKeys.map((sk, idx) => {
+          const sObj = a.sets[sk] || createEmptySetStats();
+          let suk = 0, ral = 0, err = 0, tot = 0;
+          SKILLS.forEach(s => {
+            const it = sObj[s.key] || { sukses: 0, rally: 0, error: 0 };
+            suk += Number(it.sukses) || 0;
+            ral += Number(it.rally) || 0;
+            err += Number(it.error) || 0;
+            tot += getSkillSetTotal(it);
+          });
+          const colors = [
+            a.teamKey === 'A' ? 'rgba(244, 63, 94, 0.85)' : 'rgba(14, 165, 233, 0.85)',
+            'rgba(16, 185, 129, 0.85)',
+            'rgba(245, 158, 11, 0.85)'
+          ];
+          return {
+            label: `Set ${idx + 1}`,
+            data: [suk, ral, err, tot],
+            backgroundColor: colors[idx],
+            borderRadius: 6
+          };
+        });
+
+        const chart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: ['Sukses / Ace', 'Rally', 'Error', 'Total Aksi'],
+            datasets
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: 'top',
+                labels: { color: textColor, boxWidth: 12, font: { size: 11 } }
+              }
+            },
+            scales: {
+              x: { ticks: { color: textColor, font: { size: 11 } }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { color: textColor, stepSize: 2, font: { size: 11 } }, grid: { color: gridColor } }
+            }
+          }
+        });
+        athleteCharts.push(chart);
+      });
+    }
+
+    function renderAthleteSetTable(setObj) {
+      let totSukses = 0, totRally = 0, totError = 0, totAll = 0;
+      const rowsHtml = SKILLS.map(s => {
+        const it = setObj[s.key] || { sukses: 0, rally: 0, error: 0 };
+        const suk = Number(it.sukses) || 0;
+        const ral = Number(it.rally) || 0;
+        const err = Number(it.error) || 0;
+        const rowTot = suk + ral + err;
+        totSukses += suk;
+        totRally += ral;
+        totError += err;
+        totAll += rowTot;
+
+        return `
+          <tr class="${rowTot === 0 ? 'text-slate-400 dark:text-slate-600' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'}">
+            <td class="py-2 px-3 font-medium">${s.label}</td>
+            <td class="py-2 px-2.5 text-right font-semibold ${suk > 0 ? 'text-emerald-600 dark:text-emerald-400' : ''}">${suk}</td>
+            <td class="py-2 px-2.5 text-right ${ral > 0 ? 'text-amber-600 dark:text-amber-400 font-medium' : ''}">${ral}</td>
+            <td class="py-2 px-2.5 text-right ${err > 0 ? 'text-rose-600 dark:text-rose-400 font-medium' : ''}">${err}</td>
+            <td class="py-2 px-2.5 text-right font-bold">${rowTot}</td>
+            <td class="py-2 px-3 text-right font-semibold">${formatPct(suk, rowTot)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        <table class="w-full text-xs sm:text-sm tabular-nums">
+          <thead>
+            <tr class="border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-50/60 dark:bg-slate-900">
+              <th class="py-2 px-3 text-left">Keterampilan</th>
+              <th class="py-2 px-2.5 text-right text-emerald-600 dark:text-emerald-400">Sukses/Ace</th>
+              <th class="py-2 px-2.5 text-right text-amber-600 dark:text-amber-400">Rally</th>
+              <th class="py-2 px-2.5 text-right text-rose-600 dark:text-rose-400">Error</th>
+              <th class="py-2 px-2.5 text-right font-bold text-slate-800 dark:text-slate-200">Total</th>
+              <th class="py-2 px-3 text-right font-bold text-slate-800 dark:text-slate-200">Sukses (%)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            ${rowsHtml}
+            <tr class="bg-slate-100 dark:bg-slate-800/80 font-bold text-slate-900 dark:text-white border-t border-slate-300 dark:border-slate-700">
+              <td class="py-2.5 px-3">Total Aksi</td>
+              <td class="py-2.5 px-2.5 text-right text-emerald-600 dark:text-emerald-400">${totSukses}</td>
+              <td class="py-2.5 px-2.5 text-right text-amber-600 dark:text-amber-400">${totRally}</td>
+              <td class="py-2.5 px-2.5 text-right text-rose-600 dark:text-rose-400">${totError}</td>
+              <td class="py-2.5 px-2.5 text-right">${totAll}</td>
+              <td class="py-2.5 px-3 text-right">${formatPct(totSukses, totAll)}</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. RENDER TAB 4: TABEL REKAP LENGKAP
+    // -------------------------------------------------------------------------
+    function renderAllSheets() {
+      const query = document.getElementById('globalSearchInput').value.toLowerCase().trim();
+      const selectedSection = document.getElementById('sheetFilterSelect').value;
+      const container = document.getElementById('allSheetsContainer');
+      const sumA = computeTeamSummary('A');
+      const sumB = computeTeamSummary('B');
+      const setKeys = getActiveSetKeys();
+
+      let html = '';
+
+      // Section 1: Match Statistik
+      if (selectedSection === 'ALL' || selectedSection === 'match') {
+        html += `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 bg-[#1E3A5F] text-white flex items-center justify-between">
+              <span class="font-bold text-sm">1. Rekapitulasi Match Statistik (${sumA.teamName} vs ${sumB.teamName})</span>
+              <span class="text-xs px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Seluruh Skuad</span>
+            </div>
+            <div class="p-4 space-y-6">
+              ${[sumA, sumB].map(team => {
+                const filteredPlayers = team.athletes.filter(p =>
+                  !query || p.name.toLowerCase().includes(query) || p.position.toLowerCase().includes(query) || team.teamName.toLowerCase().includes(query)
+                );
+                return `
+                  <div>
+                    <h4 class="font-bold text-sm mb-2 ${team.teamKey === 'A' ? 'text-rose-600 dark:text-rose-400' : 'text-sky-600 dark:text-sky-400'}">TEAM ${team.teamName.toUpperCase()}</h4>
+                    <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+                      <table class="w-full text-xs tabular-nums">
+                        <thead class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                          <tr>
+                            <th class="py-2 px-3 text-left">Nama</th>
+                            <th class="py-2 px-3 text-left">Posisi</th>
+                            ${SKILLS.map(s => `<th class="py-2 px-2 text-right">${s.label} (${setKeys.map((_, i) => 'S' + (i + 1)).join('/')}/Tot)</th>`).join('')}
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                          ${filteredPlayers.map(p => {
+                            const pSum = computeAthleteSummary(p);
+                            return `
+                              <tr>
+                                <td class="py-2 px-3 font-semibold">${p.name}</td>
+                                <td class="py-2 px-3">${p.position}</td>
+                                ${SKILLS.map(s => {
+                                  const sk = pSum.bySkill[s.key];
+                                  return `<td class="py-2 px-2 text-right">${setKeys.map(k => sk[k]).join(' / ')} / <strong>${sk.total}</strong></td>`;
+                                }).join('')}
+                              </tr>
+                            `;
+                          }).join('')}
+                          <tr class="bg-slate-100 dark:bg-slate-800 font-bold">
+                            <td colspan="2" class="py-2 px-3">TOTAL ${team.teamName.toUpperCase()}</td>
+                            ${SKILLS.map(s => {
+                              const sk = team.bySkill[s.key];
+                              return `<td class="py-2 px-2 text-right">${setKeys.map(k => sk[k]).join(' / ')} / <strong>${sk.total}</strong></td>`;
+                            }).join('')}
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // Section 2: Individual Athletes
+      if (selectedSection === 'ALL' || selectedSection === 'athletes') {
+        appState.athletes.forEach((a, idx) => {
+          const teamName = a.teamKey === 'A' ? sumA.teamName : sumB.teamName;
+          const matchText = `${a.name} ${a.position} ${teamName}`.toLowerCase();
+          if (!query || matchText.includes(query)) {
+            html += `
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="px-5 py-3.5 ${a.teamKey === 'A' ? 'bg-rose-900' : 'bg-sky-900'} text-white flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-bold text-sm">Atlet #${idx + 1}: ${a.name} (${teamName})</span>
+                  <span class="text-xs px-2.5 py-0.5 rounded bg-white/15">Posisi: ${a.position} | No Punggung: ${a.jersey}</span>
+                </div>
+                <div class="p-4 grid grid-cols-1 ${setKeys.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-4">
+                  ${setKeys.map((sk, sIdx) => `
+                    <div>
+                      <div class="text-xs font-bold mb-1.5 text-slate-600 dark:text-slate-300">SET ${sIdx + 1}</div>
+                      <div class="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                        ${renderAthleteSetTable(a.sets[sk] || createEmptySetStats())}
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          }
+        });
+      }
+
+      container.innerHTML = html || `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-10 text-center border border-slate-200 dark:border-slate-800">
+          <p class="text-slate-500 dark:text-slate-400 font-medium">Tidak ada data yang cocok dengan kata kunci pencarian "<strong>${query}</strong>".</p>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. CHARTS INITIALIZATION (BAR, RADAR, COMPOSITION, POSITION)
+    // -------------------------------------------------------------------------
+    let barChartInstance = null;
+    let radarChartInstance = null;
+    let compChartInstance = null;
+    let posChartInstance = null;
+
+    function initCharts(sumA, sumB) {
+      if (!sumA) sumA = computeTeamSummary('A');
+      if (!sumB) sumB = computeTeamSummary('B');
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#cbd5e1' : '#475569';
+      const gridColor = isDark ? 'rgba(148, 163, 184, 0.15)' : 'rgba(148, 163, 184, 0.25)';
+
+      if (barChartInstance) barChartInstance.destroy();
+      if (radarChartInstance) radarChartInstance.destroy();
+      if (compChartInstance) compChartInstance.destroy();
+      if (posChartInstance) posChartInstance.destroy();
+
+      const labels = SKILLS.map(s => s.label);
+      const valsA = SKILLS.map(s => sumA.bySkill[s.key].total);
+      const valsB = SKILLS.map(s => sumB.bySkill[s.key].total);
+
+      // 1. Team Bar Chart
+      const ctxBar = document.getElementById('teamBarChart').getContext('2d');
+      barChartInstance = new Chart(ctxBar, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: sumA.teamName, data: valsA, backgroundColor: 'rgba(225, 29, 72, 0.85)', borderRadius: 6 },
+            { label: sumB.teamName, data: valsB, backgroundColor: 'rgba(2, 132, 199, 0.85)', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: textColor }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { color: textColor }, grid: { color: gridColor } }
+          }
+        }
+      });
+
+      // 2. Team Radar Chart
+      const ctxRadar = document.getElementById('teamRadarChart').getContext('2d');
+      radarChartInstance = new Chart(ctxRadar, {
+        type: 'radar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: sumA.teamName,
+              data: valsA,
+              backgroundColor: 'rgba(225, 29, 72, 0.2)',
+              borderColor: 'rgba(225, 29, 72, 0.9)',
+              pointBackgroundColor: 'rgba(225, 29, 72, 1)',
+              borderWidth: 2
+            },
+            {
+              label: sumB.teamName,
+              data: valsB,
+              backgroundColor: 'rgba(2, 132, 199, 0.2)',
+              borderColor: 'rgba(2, 132, 199, 0.9)',
+              pointBackgroundColor: 'rgba(2, 132, 199, 1)',
+              borderWidth: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: textColor, boxWidth: 12, font: { size: 11 } } }
+          },
+          scales: {
+            r: {
+              beginAtZero: true,
+              ticks: { display: false },
+              grid: { color: gridColor },
+              angleLines: { color: gridColor },
+              pointLabels: { color: textColor, font: { size: 11 } }
+            }
+          }
+        }
+      });
+
+      // 3. Athlete Stacked Composition Chart
+      const activePlayers = appState.athletes.filter(a => a.position !== 'Cadangan' || computeAthleteSummary(a).total > 0);
+      const compLabels = activePlayers.map(a => `${a.name} (${a.teamKey === 'A' ? sumA.teamName : sumB.teamName})`);
+      const compSukses = activePlayers.map(a => computeAthleteSummary(a).sukses);
+      const compRally  = activePlayers.map(a => computeAthleteSummary(a).rally);
+      const compError  = activePlayers.map(a => computeAthleteSummary(a).error);
+
+      const ctxComp = document.getElementById('athleteCompositionChart').getContext('2d');
+      compChartInstance = new Chart(ctxComp, {
+        type: 'bar',
+        data: {
+          labels: compLabels,
+          datasets: [
+            { label: 'Sukses / Ace', data: compSukses, backgroundColor: 'rgba(16, 185, 129, 0.88)', borderRadius: 4 },
+            { label: 'Rally', data: compRally, backgroundColor: 'rgba(245, 158, 11, 0.88)', borderRadius: 4 },
+            { label: 'Error', data: compError, backgroundColor: 'rgba(239, 68, 68, 0.88)', borderRadius: 4 }
+          ]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { color: textColor, boxWidth: 12, font: { size: 11 } } }
+          },
+          scales: {
+            x: { stacked: true, beginAtZero: true, ticks: { color: textColor }, grid: { color: gridColor } },
+            y: { stacked: true, ticks: { color: textColor, font: { size: 11 } }, grid: { display: false } }
+          }
+        }
+      });
+
+      // 4. Position Bar Chart (Tab 2)
+      const getPosSkillTotal = (teamAthletes, posName, skillKey) => {
+        return teamAthletes
+          .filter(a => a.position === posName)
+          .reduce((acc, a) => acc + computeAthleteSummary(a).bySkill[skillKey].total, 0);
+      };
+
+      const ctxPos = document.getElementById('positionBarChart').getContext('2d');
+      posChartInstance = new Chart(ctxPos, {
+        type: 'bar',
+        data: {
+          labels: [
+            'Tekong: Servis',
+            'Tekong: Receive',
+            'Feeder: Set/Umpan',
+            'Feeder: Receive',
+            'Smash: Smash',
+            'Smash: Block'
+          ],
+          datasets: [
+            {
+              label: sumA.teamName,
+              data: [
+                getPosSkillTotal(sumA.athletes, 'Tekong', 'service'),
+                getPosSkillTotal(sumA.athletes, 'Tekong', 'receive'),
+                getPosSkillTotal(sumA.athletes, 'Feeder', 'set'),
+                getPosSkillTotal(sumA.athletes, 'Feeder', 'receive'),
+                getPosSkillTotal(sumA.athletes, 'Smash', 'smash'),
+                getPosSkillTotal(sumA.athletes, 'Smash', 'block')
+              ],
+              backgroundColor: 'rgba(225, 29, 72, 0.85)',
+              borderRadius: 6
+            },
+            {
+              label: sumB.teamName,
+              data: [
+                getPosSkillTotal(sumB.athletes, 'Tekong', 'service'),
+                getPosSkillTotal(sumB.athletes, 'Tekong', 'receive'),
+                getPosSkillTotal(sumB.athletes, 'Feeder', 'set'),
+                getPosSkillTotal(sumB.athletes, 'Feeder', 'receive'),
+                getPosSkillTotal(sumB.athletes, 'Smash', 'smash'),
+                getPosSkillTotal(sumB.athletes, 'Smash', 'block')
+              ],
+              backgroundColor: 'rgba(2, 132, 199, 0.85)',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { color: textColor, boxWidth: 12 } }
+          },
+          scales: {
+            x: { ticks: { color: textColor, font: { size: 11 } }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { color: textColor }, grid: { color: gridColor } }
+          }
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. CLIENT-SIDE EXPORT TO EXCEL (.XLSX) & WORD (.DOC)
+    // -------------------------------------------------------------------------
+    function exportToExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Library Excel sedang dimuat, coba sesaat lagi.', 'error');
+        return;
+      }
+
+      const wb = XLSX.utils.book_new();
+      const sumA = computeTeamSummary('A');
+      const sumB = computeTeamSummary('B');
+      const m = appState.meta;
+      const setKeys = getActiveSetKeys();
+
+      // SHEET 1: Ringkasan & Identitas Pertandingan
+      const sc = computeMatchScoreSummary();
+      const scoreHeaders = ['Nama Tim', 'Set 1', 'Set 2'];
+      if (appState.hasSet3) scoreHeaders.push('Set 3 (Tie Break)');
+      scoreHeaders.push('Total Poin', 'Skor Set Menang', 'Status');
+
+      const scoreRowA = [sumA.teamName, appState.scores.set1.A, appState.scores.set2.A];
+      if (appState.hasSet3) scoreRowA.push(appState.scores.set3.A);
+      scoreRowA.push(sc.totalPointsA, sc.setsWonA, sc.matchWinnerKey === 'A' ? 'MENANG' : (sc.matchWinnerKey === 'B' ? 'KALAH' : '-'));
+
+      const scoreRowB = [sumB.teamName, appState.scores.set1.B, appState.scores.set2.B];
+      if (appState.hasSet3) scoreRowB.push(appState.scores.set3.B);
+      scoreRowB.push(sc.totalPointsB, sc.setsWonB, sc.matchWinnerKey === 'B' ? 'MENANG' : (sc.matchWinnerKey === 'A' ? 'KALAH' : '-'));
+
+      const summaryRows = [
+        ['LAPORAN ANALISIS PERTANDINGAN SEPAK TAKRAW'],
+        ['Nama Event Kejuaraan', m.eventName || '-'],
+        ['Kategori / Nomor Pertandingan', m.category || '-'],
+        ['Tanggal Pertandingan', formatDateIndo(m.date)],
+        ['Lokasi Pertandingan', m.location || '-'],
+        ['Pertandingan', `${sumA.teamName} vs ${sumB.teamName}`],
+        ['Hasil Skor Akhir', `${sc.setsWonA} - ${sc.setsWonB} (${sc.matchWinnerKey ? 'Pemenang: ' + sc.matchWinnerName : 'Imbang'})`],
+        [],
+        ['HASIL SKOR PERTANDINGAN PER SET'],
+        scoreHeaders,
+        scoreRowA,
+        scoreRowB,
+        ...(sc.note ? [['Catatan Pertandingan', sc.note]] : []),
+        [],
+        ['PERBANDINGAN HEAD-TO-HEAD STATISTIK TIM'],
+        ['Nama Tim', 'Sukses / Ace', 'Rally', 'Error', 'Total Aksi', 'Tingkat Sukses (%)'],
+        [sumA.teamName, sumA.sukses, sumA.rally, sumA.error, sumA.total, sumA.pct],
+        [sumB.teamName, sumB.sukses, sumB.rally, sumB.error, sumB.total, sumB.pct],
+        [],
+        ['REKAPITULASI PERFORMA INDIVIDUAL ATLET'],
+        ['Nama Atlet', 'Tim', 'Posisi', 'No. Punggung', 'Sukses / Ace', 'Rally', 'Error', 'Total Aksi', 'Sukses (%)']
+      ];
+
+      appState.athletes.forEach(a => {
+        const aSum = computeAthleteSummary(a);
+        summaryRows.push([
+          a.name,
+          a.teamKey === 'A' ? sumA.teamName : sumB.teamName,
+          a.position,
+          a.jersey,
+          aSum.sukses,
+          aSum.rally,
+          aSum.error,
+          aSum.total,
+          aSum.pct
+        ]);
+      });
+
+      const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+      wsSummary['!cols'] = [{ wch: 28 }, { wch: 22 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 16 }];
+      XLSX.utils.book_append_sheet(wb, wsSummary, 'Ringkasan Pertandingan');
+
+      // SHEET 2: Match Statistik
+      const matchRows = [
+        [`MATCH STATISTIK — ${m.eventName || ''} (${m.category || ''})`],
+        [`Lokasi: ${m.location || '-'} | Tanggal: ${formatDateIndo(m.date)}`],
+        []
+      ];
+
+      [sumA, sumB].forEach(team => {
+        matchRows.push([`TEAM ${team.teamName.toUpperCase()}`]);
+        const header = ['No', 'Nama Atlet', 'Posisi'];
+        SKILLS.forEach(s => {
+          setKeys.forEach((_, idx) => header.push(`${s.label} S${idx + 1}`));
+          header.push(`${s.label} Total`);
+        });
+        matchRows.push(header);
+
+        team.athletes.forEach((a, idx) => {
+          const aSum = computeAthleteSummary(a);
+          const row = [idx + 1, a.name, a.position];
+          SKILLS.forEach(s => {
+            setKeys.forEach(sk => row.push(aSum.bySkill[s.key][sk]));
+            row.push(aSum.bySkill[s.key].total);
+          });
+          matchRows.push(row);
+        });
+
+        const totRow = ['', `TOTAL ${team.teamName.toUpperCase()}`, ''];
+        SKILLS.forEach(s => {
+          setKeys.forEach(sk => totRow.push(team.bySkill[s.key][sk]));
+          totRow.push(team.bySkill[s.key].total);
+        });
+        matchRows.push(totRow);
+        matchRows.push([]);
+      });
+
+      const wsMatch = XLSX.utils.aoa_to_sheet(matchRows);
+      XLSX.utils.book_append_sheet(wb, wsMatch, 'Match Statistik');
+
+      // INDIVIDUAL SHEETS PER ATHLETE
+      appState.athletes.forEach((a, idx) => {
+        const teamName = a.teamKey === 'A' ? sumA.teamName : sumB.teamName;
+        const aRows = [
+          ['PROFIL & STATISTIK ATLET'],
+          ['Nama Atlet', a.name],
+          ['Tim', teamName],
+          ['Posisi', a.position],
+          ['No. Punggung', a.jersey],
+          ['Event / Kategori', `${m.eventName || '-'} (${m.category || '-'})`],
+          ['Tanggal / Lokasi', `${formatDateIndo(m.date)} — ${m.location || '-'}`],
+          []
+        ];
+
+        setKeys.forEach((sk, sIdx) => {
+          aRows.push([`STATISTIK SET ${sIdx + 1}`]);
+          aRows.push(['Keterampilan', 'Sukses / Ace', 'Rally', 'Error', 'Total', 'Persentase Sukses (%)']);
+          const sObj = a.sets[sk] || createEmptySetStats();
+          let tSuk = 0, tRal = 0, tErr = 0, tAll = 0;
+
+          SKILLS.forEach(s => {
+            const it = sObj[s.key] || { sukses: 0, rally: 0, error: 0 };
+            const suk = Number(it.sukses) || 0;
+            const ral = Number(it.rally) || 0;
+            const err = Number(it.error) || 0;
+            const rTot = suk + ral + err;
+            tSuk += suk; tRal += ral; tErr += err; tAll += rTot;
+            aRows.push([s.label, suk, ral, err, rTot, formatPct(suk, rTot)]);
+          });
+          aRows.push(['Total Aksi', tSuk, tRal, tErr, tAll, formatPct(tSuk, tAll)]);
+          aRows.push([]);
+        });
+
+        const wsAth = XLSX.utils.aoa_to_sheet(aRows);
+        wsAth['!cols'] = [{ wch: 20 }, { wch: 15 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 22 }];
+        const safeSheetName = `${idx + 1}_${a.name}`.replace(/[\\/?*[\]:]/g, '').slice(0, 30);
+        XLSX.utils.book_append_sheet(wb, wsAth, safeSheetName);
+      });
+
+      const fileName = `Laporan_${sumA.teamName}_vs_${sumB.teamName}_${m.date || 'Match'}.xlsx`.replace(/[^a-zA-Z0-9_.-]/g, '_');
+      XLSX.writeFile(wb, fileName);
+      showToast('File Excel (.xlsx) berhasil diunduh!');
+    }
+
+    function exportToWord() {
+      const sumA = computeTeamSummary('A');
+      const sumB = computeTeamSummary('B');
+      const m = appState.meta;
+      const setKeys = getActiveSetKeys();
+
+      const buildAthleteWordTables = (a) => {
+        const teamName = a.teamKey === 'A' ? sumA.teamName : sumB.teamName;
+        const aSum = computeAthleteSummary(a);
+        return `
+          <h3 style="color:#1E3A5F; margin-top:18px; margin-bottom:4px;">${a.name.toUpperCase()} — ${teamName} (Posisi: ${a.position} | No: ${a.jersey})</h3>
+          <p style="font-size:10pt; margin-top:0; margin-bottom:8px;">Akumulasi Pertandingan: <strong>${aSum.total} Aksi</strong> | Sukses/Ace: <strong>${aSum.sukses}</strong> | Rally: <strong>${aSum.rally}</strong> | Error: <strong>${aSum.error}</strong> | Efektivitas: <strong>${aSum.pct}</strong></p>
+          ${setKeys.map((sk, sIdx) => {
+            const sObj = a.sets[sk] || createEmptySetStats();
+            let tSuk = 0, tRal = 0, tErr = 0, tAll = 0;
+            const rows = SKILLS.map(s => {
+              const it = sObj[s.key] || { sukses: 0, rally: 0, error: 0 };
+              const suk = Number(it.sukses) || 0, ral = Number(it.rally) || 0, err = Number(it.error) || 0;
+              const rTot = suk + ral + err;
+              tSuk += suk; tRal += ral; tErr += err; tAll += rTot;
+              return `<tr>
+                <td>${s.label}</td>
+                <td align="center">${suk}</td>
+                <td align="center">${ral}</td>
+                <td align="center">${err}</td>
+                <td align="center"><strong>${rTot}</strong></td>
+                <td align="center">${formatPct(suk, rTot)}</td>
+              </tr>`;
+            }).join('');
+            return `
+              <p style="font-size:9.5pt; font-weight:bold; margin:6px 0 3px 0;">Statistik Set ${sIdx + 1}</p>
+              <table border="1" cellspacing="0" cellpadding="4" width="100%" style="border-collapse:collapse; font-size:9pt; margin-bottom:8px;">
+                <tr style="background-color:#f1f5f9;">
+                  <th align="left">Keterampilan</th>
+                  <th>Sukses/Ace</th>
+                  <th>Rally</th>
+                  <th>Error</th>
+                  <th>Total</th>
+                  <th>Sukses (%)</th>
+                </tr>
+                ${rows}
+                <tr style="background-color:#e2e8f0; font-weight:bold;">
+                  <td>Total Set ${sIdx + 1}</td>
+                  <td align="center">${tSuk}</td>
+                  <td align="center">${tRal}</td>
+                  <td align="center">${tErr}</td>
+                  <td align="center">${tAll}</td>
+                  <td align="center">${formatPct(tSuk, tAll)}</td>
+                </tr>
+              </table>
+            `;
+          }).join('')}
+        `;
+      };
+
+      const htmlContent = `
+        <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+        <head><meta charset='utf-8'><title>Laporan Analisis Pertandingan</title></head>
+        <body style="font-family: Calibri, Arial, sans-serif; color:#1e293b; line-height:1.4;">
+          <div style="background-color:#1E3A5F; color:#ffffff; padding:16px 20px; border-radius:6px;">
+            <div style="font-size:9pt; text-transform:uppercase; letter-spacing:1px; color:#93c5fd;">LAPORAN ANALISIS PERTANDINGAN SEPAK TAKRAW</div>
+            <h1 style="margin:4px 0; font-size:18pt;">${m.eventName || 'Kejuaraan Sepak Takraw'}</h1>
+            <p style="margin:0; font-size:11pt;"><strong>${sumA.teamName}</strong> vs <strong>${sumB.teamName}</strong></p>
+          </div>
+
+          <table border="1" cellspacing="0" cellpadding="6" width="100%" style="border-collapse:collapse; font-size:10pt; margin-top:12px;">
+            <tr>
+              <td width="25%" style="background-color:#f8fafc;"><strong>Kategori / Nomor</strong></td>
+              <td width="25%">${m.category || '-'}</td>
+              <td width="25%" style="background-color:#f8fafc;"><strong>Tanggal Pertandingan</strong></td>
+              <td width="25%">${formatDateIndo(m.date)}</td>
+            </tr>
+            <tr>
+              <td style="background-color:#f8fafc;"><strong>Lokasi Pertandingan</strong></td>
+              <td colspan="3">${m.location || '-'}</td>
+            </tr>
+          </table>
+
+          <h2 style="color:#1E3A5F; border-bottom:2px solid #1E3A5F; padding-bottom:4px; margin-top:20px;">1. Hasil Skor Pertandingan Resmi</h2>
+          ${(() => {
+            const sc = computeMatchScoreSummary();
+            return `
+              <table border="1" cellspacing="0" cellpadding="6" width="100%" style="border-collapse:collapse; font-size:10pt;">
+                <tr style="background-color:#1E3A5F; color:#ffffff;">
+                  <th align="left">Tim Peserta</th>
+                  <th>Set 1</th>
+                  <th>Set 2</th>
+                  ${appState.hasSet3 ? '<th>Set 3 (Tie Break)</th>' : ''}
+                  <th>Total Poin</th>
+                  <th>Skor Set</th>
+                  <th>Status</th>
+                </tr>
+                <tr>
+                  <td><strong>${sumA.teamName}</strong></td>
+                  <td align="center">${appState.scores.set1.A}</td>
+                  <td align="center">${appState.scores.set2.A}</td>
+                  ${appState.hasSet3 ? `<td align="center">${appState.scores.set3.A}</td>` : ''}
+                  <td align="center">${sc.totalPointsA}</td>
+                  <td align="center"><strong>${sc.setsWonA}</strong></td>
+                  <td align="center"><strong>${sc.matchWinnerKey === 'A' ? 'MENANG' : (sc.matchWinnerKey === 'B' ? 'KALAH' : '-')}</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>${sumB.teamName}</strong></td>
+                  <td align="center">${appState.scores.set1.B}</td>
+                  <td align="center">${appState.scores.set2.B}</td>
+                  ${appState.hasSet3 ? `<td align="center">${appState.scores.set3.B}</td>` : ''}
+                  <td align="center">${sc.totalPointsB}</td>
+                  <td align="center"><strong>${sc.setsWonB}</strong></td>
+                  <td align="center"><strong>${sc.matchWinnerKey === 'B' ? 'MENANG' : (sc.matchWinnerKey === 'A' ? 'KALAH' : '-')}</strong></td>
+                </tr>
+              </table>
+              ${sc.note ? `<p style="font-size:9.5pt; color:#475569; margin-top:6px;"><em>Catatan: ${sc.note}</em></p>` : ''}
+            `;
+          })()}
+
+          <h2 style="color:#1E3A5F; border-bottom:2px solid #1E3A5F; padding-bottom:4px; margin-top:20px;">2. Ringkasan Perbandingan Statistik Tim</h2>
+          <table border="1" cellspacing="0" cellpadding="6" width="100%" style="border-collapse:collapse; font-size:10pt;">
+            <tr style="background-color:#1E3A5F; color:#ffffff;">
+              <th align="left">Nama Tim</th>
+              <th>Sukses / Ace</th>
+              <th>Rally</th>
+              <th>Error</th>
+              <th>Total Aksi</th>
+              <th>Efektivitas (%)</th>
+            </tr>
+            <tr>
+              <td><strong>${sumA.teamName}</strong></td>
+              <td align="center">${sumA.sukses}</td>
+              <td align="center">${sumA.rally}</td>
+              <td align="center">${sumA.error}</td>
+              <td align="center"><strong>${sumA.total}</strong></td>
+              <td align="center"><strong>${sumA.pct}</strong></td>
+            </tr>
+            <tr>
+              <td><strong>${sumB.teamName}</strong></td>
+              <td align="center">${sumB.sukses}</td>
+              <td align="center">${sumB.rally}</td>
+              <td align="center">${sumB.error}</td>
+              <td align="center"><strong>${sumB.total}</strong></td>
+              <td align="center"><strong>${sumB.pct}</strong></td>
+            </tr>
+          </table>
+
+          <h2 style="color:#1E3A5F; border-bottom:2px solid #1E3A5F; padding-bottom:4px; margin-top:20px;">3. Rincian Statistik Per Atlet</h2>
+          ${appState.athletes.map(buildAthleteWordTables).join('')}
+        </body>
+        </html>
+      `;
+
+      const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Laporan_${sumA.teamName}_vs_${sumB.teamName}_${m.date || 'Match'}.doc`.replace(/[^a-zA-Z0-9_.-]/g, '_');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('File Word (.doc) berhasil diunduh!');
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. THEME & TAB SWITCHING
+    // -------------------------------------------------------------------------
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      updateThemeUI(isDark);
+      initCharts();
+    }
+
+    function updateThemeUI(isDark) {
+      const sunIcon = document.getElementById('sunIcon');
+      const moonIcon = document.getElementById('moonIcon');
+      if (isDark) {
+        sunIcon.classList.remove('hidden');
+        moonIcon.classList.add('hidden');
+      } else {
+        sunIcon.classList.add('hidden');
+        moonIcon.classList.remove('hidden');
+      }
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(tabId).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        if (btn.id === 'btn-tab-input') {
+          btn.className = 'tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition text-emerald-700 bg-emerald-50 hover:bg-emerald-100 dark:text-emerald-300 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800';
+        } else {
+          btn.className = 'tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800';
+        }
+      });
+
+      const activeBtn = document.getElementById('btn-' + tabId);
+      if (tabId === 'tab-input') {
+        activeBtn.className = 'tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition bg-emerald-600 text-white shadow-sm';
+      } else {
+        activeBtn.className = 'tab-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition bg-[#1E3A5F] text-white dark:bg-white dark:text-slate-900 shadow-sm';
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. INITIALIZATION ON LOAD
+    // -------------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedTheme = localStorage.getItem('theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = savedTheme ? savedTheme === 'dark' : prefersDark;
+      if (isDark) document.documentElement.classList.add('dark');
+      updateThemeUI(isDark);
+
+      populateMetadataInputs();
+      refreshAllViews();
+    });
+  </script>
+</body>
+</html>
